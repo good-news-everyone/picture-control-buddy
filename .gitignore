@@ -18,3 +18,5 @@ web/_*.mjs
 web/node_modules/
 web/raw/target/
 data/vignette/
+data/dev/
+data/dev_africa/

@@ -107,7 +107,7 @@ def params_of(c: np3.Control) -> Params:
 
 def load():
     """Loads the legacy on-screen chart model. The chart data lives in the np3-fit-charts project."""
-    d = np.load(os.path.join(HERE, "data", "chart.npz"))
+    d = np.load(os.path.join(HERE, "..", "np3-fit-charts", "data", "chart.npz"))
     manifest = json.load(open(os.path.join(HERE, "out", "pack1", "manifest.json")))
     train = [m for m in manifest if m["group"] != "validate"]
     return d, manifest, Response(d["probes"], train)
