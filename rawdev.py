@@ -34,7 +34,10 @@ def develop(raw: str) -> np.ndarray:
     with tempfile.TemporaryDirectory() as d:
         link = os.path.join(d, "a" + os.path.splitext(raw)[1])
         os.symlink(os.path.abspath(raw), link)
-        r = subprocess.run(["dcraw_emu", "-w", "-o", "0", "-4", "-h", "-t", "0", link],
+        # -c 0: no adaptive maximum. By default LibRaw lowers the white to the frame maximum when that is
+        # above 75% of white, scaling the whole frame up (x1.04-1.25 on 13 project NEFs); the browser
+        # decoder (web/raw) always divides by the file white (spec/web-tests.md, DSC_6203)
+        r = subprocess.run(["dcraw_emu", "-w", "-o", "0", "-4", "-h", "-t", "0", "-c", "0", link],
                            capture_output=True, text=True)
         if r.returncode:
             sys.exit(f"{os.path.basename(raw)}: file unreadable ({(r.stdout + r.stderr).strip().split(': ')[-1]}). "

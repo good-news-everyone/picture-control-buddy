@@ -15,7 +15,7 @@
  "superseded": false,
  "warnings": [],
  "note": "match.Matcher(seed=0) sampling internals (match.sample + Matcher.pair), indices are into the flattened H3*W3 prepared pair; trust = 1 per spec/web-schemas.md §6.5 (devmodel density is not committed)",
- "n": 3946,
+ "n": 4020,
  "ncc": 0.890497624874115,
  "arrays": {
   "pick": "sample/skl_3024.pick.i32",

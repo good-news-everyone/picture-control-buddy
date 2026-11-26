@@ -10,6 +10,7 @@ the blender, grading and curve.
     python3 match.py --scene name a.NEF a.jpg [b.NEF b.jpg ...]
     python3 match.py --scene-refine [new] prev render_a.TIF a.jpg [render_b.TIF b.jpg ...]
     python3 match.py --chart name folder|patches.npz [--hold sheet=N|series=N|ev=N] [--groups 1.5]
+    python3 match.py --chart-refine new patches.npz prev [--hold ...] [--groups 1.5]
 
 The --scene mode is for different shots of one scene, possibly from another camera: frames are
 aligned by edges, only even blocks are compared, XMP is not used.
@@ -65,7 +66,7 @@ import wbmap
 
 HERE = F.HERE
 CACHE = os.path.join(HERE, "data", "match")
-CACHE_VERSION = "v2"     # v2: vignetting removed before the crop
+CACHE_VERSION = "v3"     # v2: vignetting removed before the crop; v3: rawdev without the adaptive maximum
 INVERT_STEPS = 8         # model inversion iterations: neutral from a render
 PIXELS = 4000
 BRIGHT = 800
@@ -268,9 +269,9 @@ class Matcher:
     def score(self, q: Pair, p: M.Params) -> float:
         return float(C.de2000(C.srgb_to_lab(self.predict(q, p, True)), q.ttlab).mean())
 
-    def fit(self, pairs: list[Pair], iters=30) -> np.ndarray:
-        """LM from the first STARTS entry, from the others only if it got stuck (STUCK); the lowest
-        cost wins (its name lands in self.init, the costs of the starts run in self.starts)."""
+    def fit(self, pairs: list[Pair], iters=30, all_starts=False) -> np.ndarray:
+        """LM from the first STARTS entry, from the others only if it got stuck (STUCK) or all_starts;
+        the lowest cost wins (its name lands in self.init, the costs of the starts run in self.starts)."""
         def fn(x):
             p = unpack(x)
             r = [robust(C.weighted(q.W, C.srgb_to_lab(q.px(p)) - q.tlab), q.sm).ravel()
@@ -287,7 +288,7 @@ class Matcher:
         for name in STARTS:
             info = {}
             runs[name] = F.lm(fn, start(name), iters, info)
-            if info["run"] >= STUCK:
+            if info["run"] >= STUCK and not all_starts:
                 break
         self.starts = {name: float(cost) for name, (_, cost) in runs.items()}
         self.init = min(runs, key=lambda k: runs[k][1])
@@ -589,6 +590,17 @@ def refine_args(args: list[str], raw_ok=True) -> tuple[str, str, list[str]]:
 
 # ---------------------------------------------------------------- fitting from printed chart sheets
 
+CHARTS_DIR = os.path.join(HERE, "..", "np3-fit-charts")
+
+
+def charts_module():
+    """charts.py lives in the sibling np3-fit-charts project; appended to the path so local modules win."""
+    if CHARTS_DIR not in sys.path:
+        sys.path.append(CHARTS_DIR)
+    import charts
+    return charts
+
+
 # NOTE: these group names come from charts.py of the np3-fit-charts project (kept in Russian there)
 # and must match its patch group labels exactly.
 CHART_BOOST = {"кожа", "небо", "листва", "красно-оранжевые", "яркие", "своя бумага", "насыщенные"}
@@ -597,7 +609,7 @@ CHART_GROUP_W = 1.5     # weight of the CHART_BOOST groups: initial, tune on hel
 
 def chart_rows(d, hold: str | None) -> tuple[np.ndarray, np.ndarray]:
     """Fit and held-out row masks of the patch set."""
-    import charts as CH
+    CH = charts_module()
     bad = (d["flags"] & (CH.F_SENSOR | CH.F_GLARE | CH.F_BLANK | CH.F_TFLOOR)) > 0
     held = np.zeros(len(bad), bool)
     if hold:
@@ -616,7 +628,7 @@ def chart_rows(d, hold: str | None) -> tuple[np.ndarray, np.ndarray]:
 
 def chart_points(m: Matcher, d, mask: np.ndarray, weights: np.ndarray | None) -> list[Points]:
     """One frame pair — one Points. Frame gray references as one point, target clip one-sided."""
-    import charts as CH
+    CH = charts_module()
     out = []
     for i in np.unique(d["pair"][mask]):
         sel = mask & (d["pair"] == i)
@@ -658,8 +670,68 @@ def chart_report(m: Matcher, pts: list[Points], p: M.Params, title: str):
     print(f"  neutral {neutral:.2f} -> prediction {calc:.2f}; by exposure: {line}")
 
 
+def chart_refine_report(m: Matcher, d, mask: np.ndarray, bias: np.ndarray, p: M.Params, title: str):
+    """Plain dE2000 of "model(neutral, p) + bias" against the target by sheet and exposure: with p = the
+    rendered version this is the real render itself (up to the exposure correction of the pair)."""
+    pred = np.clip(P.Pixels(m.model, np.clip(d["neutral"][mask], 0, 1))(p) + bias[mask], 0, 1)
+    e = C.de2000(C.srgb_to_lab(pred), C.srgb_to_lab(np.clip(d["target"][mask], 0, 1)))
+    sh, ev = d["sheet"][mask], np.round(d["ev"][mask])
+    print(title)
+    print("  " + ", ".join(f"sheet {k} {e[sh == k].mean():.2f}" for k in sorted(set(sh.tolist())))
+          + f"; all {e.mean():.2f}; by exposure: "
+          + ", ".join(f"{int(k):+d} EV {e[ev == k].mean():.2f}" for k in sorted(set(ev.tolist()))))
+
+
+def run_chart_refine(name: str, source: str, prev: str, hold: str | None, group_w: float):
+    """Corrects prev against NX renders of the chart NEFs made with prev (TIFF next to each NEF; the
+    charts.py set carries them as "render", with "neutral0" — the neutral as shot).
+
+    bias = render - model(neutral0, prev) is the development and model error of each patch; the fit
+    then runs as --chart on targets minus bias, so the prediction for a new profile p is
+    model(neutral, p) + bias. A fit from the starts, not from prev: LM from prev on this objective
+    stalled (2026-11-26), and the chart points are plenty to hold the profile in place.
+    """
+    CH = charts_module()
+    d = dict(np.load(source))
+    if "render" not in d:
+        sys.exit("the set has no renders: rebuild it with charts.py after exporting the TIFFs")
+    p0 = M.params_of(np3.deserialize(open(os.path.join(HERE, "out", prev, "NIKON/CUSTOMPC/PICCON01.NP3"), "rb").read()))
+    fit_mask, held_mask = chart_rows(d, hold)
+    has = np.isfinite(d["render"]).all(1) & ((d["flags"] & (CH.F_RCLIP | CH.F_TCLIP)) == 0)
+    fit_mask, held_mask = fit_mask & has, held_mask & has
+    if fit_mask.sum() < 50:
+        sys.exit(f"{int(fit_mask.sum())} patches with a render: too few")
+    m = Matcher()
+    bias = np.zeros_like(d["target"], dtype=np.float64)
+    bias[has] = d["render"][has] - P.Pixels(m.model, np.clip(d["neutral0"][has], 0, 1))(p0)
+    e = C.de2000(C.srgb_to_lab(np.clip(d["render"][has], 0, 1)),
+                 C.srgb_to_lab(np.clip(P.Pixels(m.model, np.clip(d["neutral0"][has], 0, 1))(p0), 0, 1)))
+    print(f"model vs NX render of {prev}: dE {e.mean():.2f} (p95 {np.percentile(e, 95):.2f}) on {int(has.sum())} patches")
+    lab = C.srgb_to_lab(np.clip(d["target"], 0, 1))
+    w = A.rarity(A.frequency([lab[fit_mask]]), lab) * np.where(np.isin(d["group"], list(CHART_BOOST)), group_w, 1.0)
+    dt = dict(d)
+    dt["target"] = np.clip(d["target"] - bias, 0, 1)
+    fit_pts = chart_points(m, dt, fit_mask, w)
+    print(f"pairs with a render in fit {len(fit_pts)}, patches {int(fit_mask.sum())}; held out {hold or 'nothing'}")
+    x = m.fit(fit_pts, all_starts=True)
+    print("start costs:", ", ".join(f"{k} {v:.1f}" for k, v in m.starts.items()), "->", m.init)
+    ctrl, path = write(name, x)
+    p = M.params_of(ctrl)
+    chart_refine_report(m, d, fit_mask, bias, p0, f"{prev}, own points (its render vs the target):")
+    chart_refine_report(m, d, fit_mask, bias, p, f"{name}, own points (predicted render vs the target):")
+    if held_mask.any():
+        chart_refine_report(m, d, held_mask, bias, p0, f"held out ({hold}), {prev}:")
+        chart_refine_report(m, d, held_mask, bias, p, f"held out ({hold}), {name}:")
+    json.dump({"patches": os.path.abspath(source), "prev": prev, "hold": hold, "group_w": group_w},
+              open(os.path.join(HERE, "out", name, "chart.json"), "w"), ensure_ascii=False, indent=1)
+    print("blender", ctrl.blender)
+    print("grade", ctrl.grade)
+    print("curve", ctrl.curve.points)
+    print("file:", path)
+
+
 def run_chart(name: str, source: str, hold: str | None, group_w: float):
-    import charts as CH
+    CH = charts_module()
     if os.path.isdir(source):
         paths = CH.files_in(source)
         if not paths:
@@ -676,7 +748,10 @@ def run_chart(name: str, source: str, hold: str | None, group_w: float):
     fit_pts = chart_points(m, d, fit_mask, w)
     held_pts = chart_points(m, d, held_mask, None) if held_mask.any() else []
     print(f"pairs in fit {len(fit_pts)}, patches {int(fit_mask.sum())}; held out {hold or 'nothing'}: pairs {len(held_pts)}")
-    x = m.fit(fit_pts)
+    # all starts: on the chart sheets (2026-11-26) the "zero" start ended in a local minimum without
+    # looking stuck, cost 46.4, while "zones" reached 37.7 (own dE 2.98 -> 2.37, held-out sheet 2.81 -> 2.19)
+    x = m.fit(fit_pts, all_starts=True)
+    print("start costs:", ", ".join(f"{k} {v:.1f}" for k, v in m.starts.items()), "->", m.init)
     ctrl, path = write(name, x)
     p = M.params_of(ctrl)
     chart_report(m, fit_pts, p, "fit (own points, for reference only):")
@@ -708,6 +783,18 @@ def main():
             if not os.path.exists(f):
                 sys.exit(f"no file: {f}")
         analyze(args[0], args[1:], adl_only)
+        return
+    if sys.argv[1] == "--chart-refine":
+        args = sys.argv[2:]
+        opts = {"--hold": None, "--groups": str(CHART_GROUP_W)}
+        for k in list(opts):
+            if k in args:
+                i = args.index(k)
+                opts[k] = args[i + 1]
+                del args[i:i + 2]
+        if len(args) != 3 or not os.path.exists(args[1]):
+            sys.exit("usage: python3 match.py --chart-refine new patches.npz prev [--hold sheet=N|series=N|ev=N] [--groups 1.5]")
+        run_chart_refine(args[0], args[1], args[2], opts["--hold"], float(opts["--groups"]))
         return
     if sys.argv[1] == "--chart":
         args = sys.argv[2:]

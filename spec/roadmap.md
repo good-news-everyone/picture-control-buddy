@@ -6,6 +6,21 @@
 
 ## Proposed, no decision yet
 
+**Research: does the fit stop in a local minimum from the default starts? (2026-11-26).** Found on the
+chart sheets after the development retraining: `match.py --chart` on `np3-fit-charts/out/all_r2` (2358
+patches, Fuji X100V Classic Chrome targets) ran both STARTS ("zero" 47.8, "zones" 48.5) and returned a
+profile with a predicted dE of 2.90 against the targets and a curve that crushes the shadows
+((0,0) (13,0) (27,1) (40,4)). The previous profile `x100v_cc_chart_r2`, unchanged, scores 2.34 on the
+same objective (its real NX render: 2.26), and LM started from it reaches 2.17 (objective 20.4 -> 18.3
+against 23.9 for the default-start result). So the default starts can miss a much better basin, and
+"all starts, keep the best" does not help when none of the starts is near it (random starts were worse
+still, 50-56, spec/charts.md). Open: whether this also happens on photo pairs (the wizard and `match.py`
+fit from "zero" only; fitcheck and web level 9 show no sign of it, but they would not). How to check: on
+the SA sets and the `renders/sweep/fitcheck` frames, fit from "zero" and from a few finished profiles of
+`out/` as extra starts, and compare the costs and the held-out dE; if finished profiles win often, consider
+a small bank of start profiles (tone curve and grading shapes) in `STARTS` and in `web/lib/fit.js`.
+Re-fitting the chart profile (`x100v_cc_chart_v2`, step 7 of the -c 0 retraining) is deferred until then.
+
 **Interface after the fit-engine research (2026-11-24): agreed, deferred.** Primary frame weight,
 effective tone curve, flat-region error in the report, an optional flat-region weight in the fit, a check
 frame instead of a "harmful frame" flag. Details and numbers: [ui.md](ui.md) "Planned, not implemented".

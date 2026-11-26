@@ -54,14 +54,16 @@ def src(rel: str) -> str:
 # Frames: Z f NEF (orientations 1, 6, 8) and a Z 8 DNG, all without people, plates and signs.
 # Were test1/DSC_5584 (6), fuji160/DSC_4837.NEF+.dng (1), fuji_x100v/DSC_9991,
 # renders/check/DSC_6203 (8), test2/SKL_3024.dng (Z 8, 6), nekit_examples/DSC_9916.dng (Z 8, 1):
-# DSC_4837 excluded for a car with a readable plate, DSC_6203 for a x1.040 decode anomaly
-# (LibRaw vs rawler, see spec/web-tests.md), DSC_9916 replaced by DSC_6132 for the overexposed sky.
+# DSC_4837 excluded for a car with a readable plate, DSC_9916 replaced by DSC_6132 for the overexposed sky.
+# DSC_6203 was excluded for a x1.040 decode anomaly (LibRaw's adaptive maximum, fixed by -c 0 in rawdev.py,
+# spec/web-tests.md) and is back: it guards the LibRaw/rawler match on a frame with its maximum at 0.96 of white.
 FRAMES = [
     "renders/lr_test/DSC_6550.NEF",      # Z f, 1, greenery
     "renders/dev_sa/DSC_6474.NEF",       # Z f, 8, harbour
     "test1/DSC_5584.NEF",                # Z f, 6, splashes
     "renders/check/DSC_6132.NEF",        # Z f, 1, sunset, blown sun
     "test2/SKL_3024.dng",                # Z 8, 6, dark foliage
+    "renders/check/DSC_6203.NEF",        # Z f, 8, maximum at 0.96 of white (LibRaw adaptive maximum)
 ]
 # Files the browser must reject with this code.
 ERRORS = {
@@ -344,10 +346,10 @@ def main():
             RD.to_image(crop).save(os.path.join(OUT, in_png))
             # detail is computed from the same PNG the browser decodes: the input is identical
             x = np.asarray(Image.open(os.path.join(OUT, in_png))).astype(np.float64) / 255
-            for ckey, scale, (sharp, mid, clar), base in ([(*e, False) for e in DETAIL_CONTROLS]
-                                                          + [(*e, True) for e in DETAIL_BASE]):
+            for ckey, scale, (sharp, mid, clar), nx_base in ([(*e, False) for e in DETAIL_CONTROLS]
+                                                             + [(*e, True) for e in DETAIL_BASE]):
                 c = np3.Control(name=f"GOLDEN-{ckey}", sharpening=sharp, mid_sharpening=mid, clarity=clar)
-                out = det(x, c, scale=scale, base=base)
+                out = det(x, c, scale=scale, base=nx_base)
                 out_png = f"detail/{k}__{ci}__{ckey}.png"
                 RD.to_image(out).save(os.path.join(OUT, out_png))
                 np3_path = f"detail/{k}__{ci}__{ckey}.NP3"
@@ -355,7 +357,7 @@ def main():
                     np3.serialize(np3.deserialize(np3.serialize(c))))
                 man["detail"].append({"key": f"{k}__{ci}__{ckey}", "in": in_png, "out": out_png,
                                       "np3": np3_path, "w": DETAIL_SIZE, "h": DETAIL_SIZE, "scale": scale,
-                                      "base": base})
+                                      "base": nx_base})
     print(f"detail: {len(man['detail'])} fixtures on {DETAIL_SIZE}^2 cutouts")
 
     # ---------- level 7: the whole render (neutral + profile + detail) ----------
