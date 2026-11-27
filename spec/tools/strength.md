@@ -11,7 +11,7 @@ python3 strength.py name|folder|file.NP3 30 50 70
 
 ## Arguments
 
-- `name|folder|file.NP3` — the source profile: a folder in `out/<name>/`, a `_strength` folder or
+- `name|folder|file.NP3` — the source profile: a folder in `out/<name>/` (or the fixture `data/profiles/<name>/`), a `_strength` folder or
   a direct path to an `.NP3` (`strength.locate` resolves it).
 - percents — one or more whole percents (also above 100, to strengthen). The browser UI uses
   0..150%.

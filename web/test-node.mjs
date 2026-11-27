@@ -25,6 +25,11 @@ const f32 = async (p) => {
   if (p.endsWith(".br")) b = brotliDecompressSync(b);
   return new Float32Array(b.buffer, b.byteOffset, b.byteLength / 4);
 };
+// Project profiles of the golden set: the manifest keeps their historical "out/<name>/..." paths, the files live
+// in data/profiles/<name>/... (web/make_golden.py src()).
+function fixturePath(rel) {
+  return rel.startsWith("out/") ? path.join(ROOT, "data", "profiles", rel.slice(4)) : path.join(ROOT, rel);
+}
 // data files: in the repository root or in _local/ (raw photos are not part of the repository)
 const rootFile = (p) => {
   for (const c of [path.join(ROOT, p), path.join(ROOT, "_local", p)]) if (existsSync(c)) return c;
@@ -1092,7 +1097,7 @@ async function level4(ctx) {
     return "curve.points differ";
   };
   for (const e of man.np3) {
-    const src = new Uint8Array(await readFile(path.join(ROOT, e.path)));
+    const src = new Uint8Array(await readFile(fixturePath(e.path)));
     const want = JSON.parse(await readFile(path.join(HERE, "golden/np3", e.file + ".json"), "utf8"));
     let c, again, err;
     try { c = deserialize(src); again = serialize(c); } catch (e2) { err = e2; }
@@ -1149,7 +1154,7 @@ async function level4(ctx) {
   // strength: the resulting NP3 fields vs strength.py; the base Control is not modified
   for (const e of man.strength) {
     const base = deserialize(new Uint8Array(await readFile(
-      e.bytes ? path.join(HERE, "golden/strength", e.bytes) : path.join(ROOT, e.path))));
+      e.bytes ? path.join(HERE, "golden/strength", e.bytes) : fixturePath(e.path))));
     const before = JSON.stringify(base);
     const got = scaled(base, e.percent);
     const untouched = JSON.stringify(base) === before;

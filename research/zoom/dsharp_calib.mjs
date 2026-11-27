@@ -3,7 +3,7 @@
 // research/detailfit/web_e2e.mjs: develop at 1600, pair-prepare, viewRemap, lib/detail-fit.js
 // renderLuma) and the LR target are both brought to a fit-view device size (long side D) and
 // the top-octave band energy of the render is compared with the target's. Luma (Y') only.
-//   node research/zoom/dsharp_calib.mjs out/sa_landing/SA.NP3 F1 F2 ...   (frames: DSC_xxxx)
+//   node research/zoom/dsharp_calib.mjs data/profiles/sa_landing/SA.NP3 F1 F2 ...   (frames: DSC_xxxx)
 // Env: LONGS=900,1800  (device long sides)   OUT=path.json (per-frame band stats)
 // Metrics per frame and D (all on Y' x255, valid interior only):
 //   top  = RMS of DoG(0.6, 1.2) device px  (the top octave)

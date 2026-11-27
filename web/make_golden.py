@@ -40,6 +40,14 @@ import analyze  # noqa: E402
 import color as C  # noqa: E402
 
 OUT = os.path.join(HERE, "golden")
+# Project profiles used as fixtures live in data/profiles/<name>/... (a copy of what out/<name>/ held when the golden
+# set was made); their golden keys keep the historical "out/<name>/..." form so file names do not change.
+PROFILES = os.path.join(ROOT, "data", "profiles")
+
+
+def src(rel: str) -> str:
+    """Path of a fixture given as "out/<name>/..." (data/profiles) or relative to the repo."""
+    return os.path.join(PROFILES, rel[4:]) if rel.startswith("out/") else os.path.join(ROOT, rel)
 LONG = 1600
 
 
@@ -82,7 +90,7 @@ TOL = {
 }
 # Level 7 regions — indices of analyze.GROUPS; one mask shared by all sides is written to golden.
 RENDER7_REGIONS = {"skin": 1, "green": 5, "sky": 7}
-# Level 7 profiles: project profiles from out/ with their own curve, different strength.scaled values.
+# Level 7 profiles: project profiles (data/profiles) with their own curve, different strength.scaled values.
 RENDER7_PROFILES = [
     ("out/dsc_6366/NIKON/CUSTOMPC/PICCON01.NP3", 100),
     ("out/dsc_6366/NIKON/CUSTOMPC/PICCON01.NP3", 50),
@@ -151,7 +159,7 @@ def profile_controls() -> list[tuple[str, np3.Control]]:
     """Key and control of each level-5 fixture: finished, random (seed), extreme values."""
     out = []
     for rel in PROFILE_READY:
-        c = np3.deserialize(open(os.path.join(ROOT, rel), "rb").read())
+        c = np3.deserialize(open(src(rel), "rb").read())
         out.append((f"ready-{rel.replace('out/', '').replace('.NP3', '').replace('/', '-')}", c))
     rng = np.random.default_rng(5)
     for i in range(12):
@@ -282,16 +290,16 @@ def main():
 
     # ---------- level 4: NP3 ----------
     man["np3"] = []
-    np3_paths = sorted(glob.glob(os.path.join(ROOT, "third_party/samples/*.NP3")) +
-                       glob.glob(os.path.join(ROOT, "out/**/*.NP3"), recursive=True))
-    for path in np3_paths:
-        rel = os.path.relpath(path, ROOT)
+    np3_paths = sorted([os.path.relpath(p, ROOT) for p in glob.glob(os.path.join(ROOT, "third_party/samples/*.NP3"))] +
+                       ["out/" + os.path.relpath(p, PROFILES) for p in glob.glob(os.path.join(PROFILES, "**/*.NP3"), recursive=True)])
+    for rel in np3_paths:
+        path = src(rel)
         key = key_of(rel)
         data = open(path, "rb").read()
         c = np3.deserialize(data)
         d = control_json(c)
         os.makedirs(os.path.join(OUT, "np3"), exist_ok=True)
-        # the profile bytes go next to the json: tests must not depend on out/
+        # the profile bytes go next to the json: tests must not depend on data/profiles either
         open(os.path.join(OUT, "np3", key), "wb").write(data)
         json.dump(d, open(os.path.join(OUT, "np3", key + ".json"), "w"), ensure_ascii=False)
         man["np3"].append({"path": rel, "file": key})
@@ -301,7 +309,7 @@ def main():
     man["strength"] = []
     for rel in STRENGTH_BASES:
         key = key_of(rel)
-        base_bytes = open(os.path.join(ROOT, rel), "rb").read()
+        base_bytes = open(src(rel), "rb").read()
         base = np3.deserialize(base_bytes)
         os.makedirs(os.path.join(OUT, "strength"), exist_ok=True)
         open(os.path.join(OUT, "strength", key + ".NP3"), "wb").write(base_bytes)
@@ -376,7 +384,7 @@ def main():
         mask_png = f"render7/{k}__mask.png"
         Image.fromarray(mask, mode="L").save(os.path.join(OUT, mask_png))
         for rel2, pct in RENDER7_PROFILES:
-            c0 = np3.deserialize(open(os.path.join(ROOT, rel2), "rb").read())
+            c0 = np3.deserialize(open(src(rel2), "rb").read())
             label = f"-{pct}"
             c = strength.scaled(c0, pct, c0.name[:19 - len(label)] + label)
             out = r.apply(base, c, sharp=True)
