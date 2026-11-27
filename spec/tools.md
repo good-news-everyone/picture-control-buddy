@@ -177,7 +177,7 @@ Unreadable file, poor alignment, no XMP, masks, vignette, grain, colors almost o
 
 | Path | What is there |
 |---|---|
-| `out/pack1/` | Probes `NIKON/CUSTOMPC`, `chart.png`, `manifest.json`, chart NEFs (gitignored, generated) |
+| `out/pack1/` | Probes `NIKON/CUSTOMPC`, `chart.png`, `manifest.json`, chart NEFs (gitignored, generated). The manifest the legacy chart model reads (`model.load`) is kept in `../np3-fit-charts/data/pack1_manifest.json`, the probe NP3s used by golden in `data/profiles/pack1/` |
 | `out/fit1...fit4/`, `out/m1`, `m1b`, `m3`, `m3b`, `test1`, `test1b` | Profiles (gitignored) |
 | `portra400/`, `fuji160/` | NEFs, targets, NX renders (gitignored, local) |
 | `out/portra400*`, `out/fuji160*` | Profiles. Working `_r2`, `out/fuji160_r1` was fitted to wrong targets (gitignored) |

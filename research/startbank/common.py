@@ -10,7 +10,11 @@ _orig_start, _orig_lm = match.start, F.lm
 
 
 def profile_x(name):
-    return match.full(np.load(os.path.join(ROOT, "out", name, "x.npy")).astype(np.float64))
+    """x.npy of a finished profile: out/<name> or the fixture copy in data/profiles/<name>."""
+    p = os.path.join(ROOT, "out", name, "x.npy")
+    if not os.path.exists(p):
+        p = os.path.join(ROOT, "data", "profiles", name, "x.npy")
+    return match.full(np.load(p).astype(np.float64))
 
 
 def fit_from(m, pts, x0, iters=30, engine=None):

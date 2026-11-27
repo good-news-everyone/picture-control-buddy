@@ -42,9 +42,9 @@ def scaled(c: np3.Control, percent: int, name: str) -> np3.Control:
 
 
 def locate(arg: str) -> tuple[str, str]:
-    """Profile file and result folder name: accepts an out/ name, a folder, or a file."""
+    """Profile file and result folder name: accepts an out/ name, a data/profiles name (fixtures), a folder, or a file."""
     inner = os.path.join("NIKON", "CUSTOMPC", "PICCON01.NP3")
-    for path in (arg, os.path.join(arg, inner), os.path.join(HERE, "out", arg, inner)):
+    for path in (arg, os.path.join(arg, inner), os.path.join(HERE, "out", arg, inner), os.path.join(HERE, "data", "profiles", arg, inner)):
         if os.path.isfile(path):
             path = os.path.abspath(path)
             parts = path.split(os.sep)
