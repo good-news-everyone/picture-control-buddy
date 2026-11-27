@@ -74,6 +74,8 @@ export function loadModel(meta, buf) {
           stack[(node * keys + key) * 3 + c] = f32[bt.offset + (key * NN + node) * 3 + c];
   }
   m.blender = { order: meta.blender_order, stack };
+  // effective slider magnitude past the knee per (color, attribute, sign) — profile_model.Model.effective
+  m.levels = meta.levels || null;
   m.key_index = {};
   meta.blender_order.forEach(([s, a, g], i) => { m.key_index[`${s}|${a}|${g}`] = i; });
   m.grade = {};
@@ -167,6 +169,16 @@ function huePosition(x, k) {
     out[p] = ((deg % 360) + 360) % 360 / 360 * k;
   }
   return out;
+}
+
+/** |v| as the blender tables should see it (port of Model.effective): itself up to the knee, then linear
+ *  to the effective level measured at the top (sweep.py range). */
+export function effectiveLevel(m, color, k, v) {
+  const a = Math.abs(v);
+  const lv = m.levels;
+  if (!lv || a <= lv.knee) return a;
+  const top = lv.table[m.colors.indexOf(color)][k][v > 0 ? 0 : 1];
+  return lv.knee + (Math.min(a, lv.top) - lv.knee) * (top - lv.knee) / (lv.top - lv.knee);
 }
 
 /** Each blender color's share in the pixel: from the trained table (8, k) or from the sectors. */
@@ -583,7 +595,7 @@ export class Pixels {
         if (!v) continue;
         any = true;
         const key = m.key_index[`${set}|${m.attrs[k]}|${v > 0 ? 1 : -1}`];
-        const av = Math.abs(v);
+        const av = effectiveLevel(m, color, k, v);
         for (let i = 0; i < n; i++) {
           const base = i * m.blender_order.length * 3 + key * 3;
           const wi = av * w[i];

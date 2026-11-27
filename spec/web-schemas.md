@@ -136,7 +136,7 @@ Order is exactly `np.r_[x[:NB+NG+NC], extra]` with `NB=24, NG=6, NC=20`
 |---|---|---|---|---|---|
 | 0–23 | blender | 8 colors (`np3.COLORS` order: red, orange, yellow, green, cyan, blue, purple, magenta) × 3 attrs (hue, chroma, brightness), color-major | signed slider units | LM clips each to ±60 (`fit.LIMIT`); control rounds and `np3.serialize` clamps to ±100 | `x[:24].reshape(8,3)` in `fit.unpack` |
 | 24–29 | grade | 3 zones (`np3.ZONES` order: shadows, midtone, highlights) × 2 cartesian components (u, v) | hue = `atan2(v,u)` deg, chroma = `hypot(u,v)` | LM normalizes each (u,v) pair to length ≤ 60 (`fit.lm`); chroma/brightness clipped ±100 in `match.unpack` | `x[24:30].reshape(3,2)` |
-| 30–49 | curve | 20 increments at anchors `XS[i] = round(i·255/19)/255`, i = 0…19 | monotone knots `k = cumsum(|c|)`; table = `clip(interp(linspace(0,1,257), XS, k), 0, 1)` | increments unbounded; `fit.WHITE=30` penalty pins `k[-1] → 1` | `fit.knots`, `fit.table` |
+| 30–49 | curve | 20 increments at anchors `XS[i] = round(i·255/19)/255`, i = 0…19 | monotone knots `k = cumsum(|c|)`; table = `clip(interp(linspace(0,1,257), XS, k), 0, 1)` | increments ≥ 0 in `lm` (active set at zero); `fit.WHITE=30` penalty pins `k[-1] → white` (`whiteLevel`, 1 without evidence) | `fit.knots`, `fit.table` |
 | 50 | saturation | scalar | Saturation slider | clip ±100 (`match.EXTRA_LOW/HIGH`) | `match.unpack` |
 | 51–53 | gradeBrightness | shadows, midtone, highlights | zone Brightness | clip ±100 | `match.unpack` → `grade_bright` |
 | 54 | blending | scalar | Grading Blending | clip [0, 100] | `match.unpack` |
@@ -151,13 +151,14 @@ Order is exactly `np.r_[x[:NB+NG+NC], extra]` with `NB=24, NG=6, NC=20`
 | `fitVector` | Float64Array 56 | `Matcher.fit` return (`fit.lm`) | Transferred as one Float64Array. |
 | `cost` | f64 | `fit.lm` second return | `r @ r` of the full residual vector (§3.4). |
 | `iterations` | `{requested: int, run: int, costs: f64[], lambdas: f64[]}` | `fit.lm` (Python records none — the browser adds the history; fixtures store it for convergence comparison only, tolerance applies) | LM: `lam0 = 1e-2`, success ÷3 (min 1e-6), failure ×3, ≤ 12 inner tries, stop when an outer iteration makes no step; `iters=30`. |
-| `jacobianSteps` | Float64Array 56 | `fit.lm` `steps` | Central-difference step per parameter: 1.0 for #0–29, 2e-3 for #30–49, 1.0 for #50–55. |
+| `jacobianSteps` | Float64Array 56 | `fit.lm` `steps` | Central-difference step per parameter: 1.0 for #0–29, 2e-3 for #30–49, 1.0 for #50–55. In the curve block #30–49 a lower point below zero is taken at zero (`(f(x+h) − f(x with x_i = 0)) / (x_i + h)`). |
 | `seed` | int | `np.random.default_rng(seed)` | `Matcher(seed=0)` default. |
 | `control` | object (§3.3) | `match.control` | The resulting profile at 100% strength. |
 | `scores` | `{neutral: f64, prediction: f64}[]` per pair | `Matcher.score` | Mean dE2000 on the 3000-pixel uniform test sample: neutral-vs-target and prediction-vs-target. |
 | `pairs` | string[] | pair ids | The exact pair ids included (refit input per ui.md Decisions §3). |
 | `init` | `"zero"` \| `"zones"` | ui.md Decisions §3, `match.STARTS` | The winning start: LM runs from the first `STARTS` entry (zero) and from the next one (zero + zone brightness shadows −50 / midtone +30) only if the previous run made fewer than `STUCK = 5` accepted iterations; the lower final cost wins. Refits start from the same fixed starts, never from the previous version. |
 | `starts` | `{name: cost}` | `match.Matcher.starts` | Final cost of each start that ran. |
+| `white`, `frameWhites` | number, number[] | `match.Matcher.white`, `.frame_whites` | The value the curve end was pinned to (1 without evidence) and the per-frame target whites it came from. |
 | `detail` | `null` \| `{values: {clarity, mid_sharpening}, raw, cost, cost0, pairs}` | `detailfit.solve` (`lib/detail-fit.js`) | The detail fit after the color fit (ui.md decision #19): `values` (step 0.25, ±5) are already in `control`; `raw` unrounded; `cost` / `cost0` the mean normalized band residual with the fitted / the render's own values; `pairs` the pairs used. `null` when the fit message had no `detail` input or no pair had enough usable pixels. Input: the fit message's `detail: {meta, bin, pairs: [{name, lin, ty, w, h, scale}]}` — the detail model and, per pair, the gained linear frame on the compare grid (Float32 RGB, NaN outside the source) and the target's Y' on the same grid, `scale` in full-frame px per grid pixel. Progress: `{type: "progress", stage: "detail", done, total}`. |
 
 ### 3.3 `control` object (np3.Control, `match.control`)
@@ -193,8 +194,10 @@ For pair `q` with `n_q` fit pixels and `P` pairs (browser port of `Matcher.fit.f
    `cmask = target ≥ 0.98`.
 3. Regularization tail (shared, appended once): `SMOOTH·100·diff(k,2)·BEND` (18 terms;
    `SMOOTH=0.3`, `BEND = [1×14, 0.25×4]`), `RIDGE·x[0:30]` (`RIDGE=0.012`),
-   `RING·(blender − roll(blender,1)).ravel()` (24 terms, `RING=0.02`), `WHITE·(k[-1] − 1)`
-   (1 term), `RIDGE·(x[50:56] − EXTRA_DEFAULT)` (6 terms).
+   `RING·(blender − roll(blender,1)).ravel()` (24 terms, `RING=0.02`), `WHITE·(k[-1] − white)`
+   (1 term; `white` = `fit.whiteLevel(pairs)` / `match.white_level`: the median of the per-frame
+   target whites where the neutral is ≥ 0.95 in all channels, if ≥ 2 frames have ≥ 20 such pixels
+   and agree within 10/255, else 1; the parallel helpers get it in their `init`), `RIDGE·(x[50:56] − EXTRA_DEFAULT)` (6 terms).
 
 ## 4. Report
 
@@ -352,8 +355,8 @@ sampled arrays ≈ 4800×3):
   `Matcher(seed=0)` internals. This decouples sampling (PRNG, see §6) from the solver.
 - `fit/single.json`, `fit/two.json` — `fitVector` (56), `cost`, `iterations.costs`,
   `scores`, `control` JSON; reference = `Matcher().fit` on the sampled pairs.
-- `lm/synth.json` — 2–3 small synthetic residual functions (flat, singular,
-  well-conditioned) with `x0`, `x*`, `cost` for focused solver tests (`fit.lm`).
+- `lm/synth.json` — small synthetic residual functions (flat, singular,
+  well-conditioned, curve-bound) with `x0`, `x*`, `cost` for focused solver tests (`fit.lm`).
 
 **Stage 5 — report**, on one stage-2 pair at two versions (neutral and a fixed fit):
 

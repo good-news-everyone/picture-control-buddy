@@ -21,6 +21,7 @@ in data/sweep2.npz are not part of training and serve as validation.
 
     python3 profile_model.py    # training -> data/profile_model.npz and validation on data/sweep2.npz
     python3 profile_model.py zones   # zone grid -> data/zone_grid.npz (sweep6-13.npz from data/ or _local/)
+    python3 profile_model.py levels  # blender past +-60 -> added to data/profile_model.npz (sweep14.npz, sweep.py range)
 
 Off Blending 50 / Balance 0, zone grading goes through the zone grid (data/zone_grid.npz, see
 train_zone_grid) when the file exists; without it the tools masks are used as before.
@@ -68,6 +69,12 @@ NN = G ** 3
 LAM = 1e-5                # smoothness; 1e-3 and 1e-2 are worse on validation
 NPX = 3000                # pixels per frame when training
 LEVELS = (20, 40, 60)
+# Blender past +-60 (2026-11-27, sweep.py range = sweep14.npz): up to LEVEL_KNEE the response is linear as before;
+# past it every slider side gets its own effective level at LEVEL_TOP (single-color probes at +-100), linear in
+# between, so profiles within +-60 render exactly as before.
+LEVEL_KNEE = 60
+LEVEL_TOP = 100
+RANGE_DATA = "sweep14.npz"
 ATTRS = ("hue", "chroma", "brightness")
 # color sectors in columns of 15 degrees of neutral Oklab hue; each set partitions the circle without overlaps
 SECTORS = {"A": (("red", 23.5, 2.5), ("yellow", 2.5, 8.5), ("cyan", 8.5, 16.5), ("purple", 16.5, 23.5)),
@@ -712,8 +719,9 @@ def load_zone_grid(path: str = ZONE_GRID) -> dict | None:
 
 class Model:
     def __init__(self, blender: dict, grade: dict, shares: np.ndarray | None = None, tools: dict | None = None,
-                 zgrid: dict | None = None):
+                 zgrid: dict | None = None, levels: dict | None = None):
         self.blender = blender      # (set, attribute, sign) -> (NN, 3): dL, dhue (rad), dln(C+1) per unit
+        self.levels = levels or {}  # (color, attribute, sign) -> effective level at LEVEL_TOP (train_levels)
         self.grade = grade          # zone -> (8, NN, 3): sRGB offset per chroma unit along GRADE_HUES
         self.shares = shares        # (8, SHARE_K): blender color share over hue; None = SECTORS sectors
         self.tools = tools          # train_tools: Saturation, tonal sliders, zone masks and brightness; None = without them
@@ -784,15 +792,27 @@ class Model:
         np.savez(path, **{f"b_{s}_{a}_{g}": v for (s, a, g), v in self.blender.items()},
                  **{f"g_{z}": v for z, v in self.grade.items()},
                  **({"shares": self.shares} if self.shares is not None else {}),
-                 **({f"t_{k}": v for k, v in self.tools.items()} if self.tools else {}))
+                 **({f"t_{k}": v for k, v in self.tools.items()} if self.tools else {}),
+                 **({"levels": np.array([[[self.levels.get((c, a, g), LEVEL_TOP) for g in (1, -1)] for a in ATTRS]
+                                         for c in np3.COLORS])} if self.levels else {}))
 
     @classmethod
     def load(cls, path: str = PATH) -> "Model":
         z = np.load(path)
         blender = {(k.split("_")[1], k.split("_")[2], int(k.split("_")[3])): z[k] for k in z.files if k.startswith("b_")}
         tools = {k[2:]: z[k] for k in z.files if k.startswith("t_")} or None
+        levels = ({(c, a, g): float(z["levels"][i, j, m]) for i, c in enumerate(np3.COLORS) for j, a in enumerate(ATTRS)
+                   for m, g in enumerate((1, -1))} if "levels" in z.files else {})
         return cls(blender, {k[2:]: z[k] for k in z.files if k.startswith("g_")},
-                   z["shares"] if "shares" in z.files else None, tools, load_zone_grid())
+                   z["shares"] if "shares" in z.files else None, tools, load_zone_grid(), levels)
+
+    def effective(self, color: str, attr: str, sign: int, a: float) -> float:
+        """Slider magnitude a as the base model should see it: a itself up to LEVEL_KNEE, then linear to the
+        effective level measured at LEVEL_TOP (train_levels)."""
+        top = self.levels.get((color, attr, sign))
+        if top is None or a <= LEVEL_KNEE:
+            return a
+        return LEVEL_KNEE + (min(a, LEVEL_TOP) - LEVEL_KNEE) * (top - LEVEL_KNEE) / (LEVEL_TOP - LEVEL_KNEE)
 
     def mask(self, y: np.ndarray, zone: int, blending: float, balance: float) -> np.ndarray:
         """Zone mask over Y': default plus Blending and Balance shifts, interpolation by level."""
@@ -966,7 +986,8 @@ class Pixels:
                 for k, attr in enumerate(ATTRS):
                     v = p.blender[color][k]
                     if v:
-                        d += abs(v) * share[color][:, None] * look[SET_OF[color], attr, int(np.sign(v))]
+                        sg = int(np.sign(v))
+                        d += self.model.effective(color, attr, sg, abs(v)) * share[color][:, None] * look[SET_OF[color], attr, sg]
             if not d.any():
                 return rgb
             C1 = np.maximum((C0 + 1) * np.exp(d[:, 2]) - 1, 0)
@@ -976,6 +997,43 @@ class Pixels:
 
     def __call__(self, p: M.Params) -> np.ndarray:
         return np.clip(M.apply_curve(self.before_curve(p), self.model.tone_curve(p)), 0, 1)
+
+
+def train_levels(model: Model, frames: list[str] | None = None, seed: int = 0) -> dict:
+    """Effective level at LEVEL_TOP for every (color, attribute, sign), from the single-color probes of the range pack.
+
+    The base response shape is kept and only its size at +-100 is fitted: a = sum(w D y) / sum(w D^2) over the
+    usable pixels, D the base per-unit delta (share x set table), y the measured polar delta. One number per slider
+    side: per-pixel residual tables fitted the singles better but made random recipes worse on held-out frames.
+    frames: subset for held-out validation.
+    """
+    z = np.load(data_file(RANGE_DATA))
+    profiles = list(z["profiles"])
+    rng = np.random.default_rng(seed)
+    tag = {"hue": "HU", "chroma": "CH", "brightness": "BR"}
+    use = [str(f) for f in z["frames"] if frames is None or str(f) in frames]
+    num, den = {}, {}
+    for f in use:
+        stack = z[f].reshape(len(profiles), -1, 3)
+        pick = rng.choice(stack.shape[1], NPX, replace=False)
+        n = stack[profiles.index("NEUTRAL"), pick].astype(np.float64) / 255
+        L0, C0, h0 = polar(n)
+        weight = np.minimum(C0, 60) ** 2 / 100
+        W = np.stack([np.ones(len(n)), weight, weight], 1)
+        idx, w = interp(n)
+        shares = model.weights(n)
+        for color in np3.COLORS:
+            for attr in ATTRS:
+                for sign in (1, -1):
+                    t = stack[profiles.index(f"X{color[:3].upper()}{tag[attr]}{'P' if sign > 0 else 'M'}"), pick].astype(np.float64) / 255
+                    L1, C1, h1 = polar(t)
+                    ok = ((t.max(1) < .99) & (n.max(1) < .99) & (t.min(1) > .004))[:, None]
+                    D = shares[color][:, None] * lookup(model.blender[SET_OF[color], attr, sign], idx, w)
+                    y = np.stack([L1 - L0, (h1 - h0 + np.pi) % (2 * np.pi) - np.pi, np.log(C1 + 1) - np.log(C0 + 1)], 1)
+                    k = (color, attr, sign)
+                    num[k] = num.get(k, 0) + float((W * D * y * ok).sum())
+                    den[k] = den.get(k, 0) + float((W * D * D * ok).sum())
+    return {k: num[k] / den[k] if den[k] > 0 else float(LEVEL_TOP) for k in num}
 
 
 def check(model: Model, path: str = CHECK):
@@ -1003,6 +1061,12 @@ def check(model: Model, path: str = CHECK):
 
 
 def main():
+    if sys.argv[1:] == ["levels"]:
+        model = Model.load(PATH)
+        model.levels = train_levels(model)
+        model.save()
+        print("file:", PATH)
+        return
     if sys.argv[1:] == ["zones"]:
         g = train_zone_grid(Model.load(PATH))
         save_zone_grid(g)
