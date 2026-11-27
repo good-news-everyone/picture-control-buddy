@@ -9,7 +9,7 @@ the blender, grading and curve.
     python3 match.py --refine [new] prev render_a.TIF a.jpg [render_b.TIF b.jpg ...]
     python3 match.py --scene name a.NEF a.jpg [b.NEF b.jpg ...]
     python3 match.py --scene-refine [new] prev render_a.TIF a.jpg [render_b.TIF b.jpg ...]
-    python3 match.py --chart name folder|patches.npz [--hold sheet=N|series=N|ev=N] [--groups 1.5]
+    python3 match.py --chart name folder|patches.npz [--hold sheet=N|series=N|ev=N] [--groups 1.5] [--from prev]
     python3 match.py --chart-refine new patches.npz prev [--hold ...] [--groups 1.5]
 
 The --scene mode is for different shots of one scene, possibly from another camera: frames are
@@ -97,6 +97,16 @@ ROBUST = 6.0
 # start on every fit only traded held-out quality for train cost (0.5% lower cost, +0.07 dE held out).
 STARTS = {"zero": {}, "zones": {"shadows": -50.0, "midtone": 30.0}}
 STUCK = 5
+# White point (research/startbank, 2026-11-27). The curve end is pinned (F.WHITE) to the white the
+# targets show where the neutral development is white in all channels (>= WHITE_NEAR): their median
+# per frame, when at least WHITE_FRAMES fit frames have WHITE_MIN_PX such pixels and the frame medians
+# agree within WHITE_SPREAD; otherwise to 1. A Lightroom curve with output white 235 reads 240-241
+# there on every frame, and the pin to it gave held-out highlights -0.05..-0.14 dE; adaptive whites
+# (Fuji Pro 400: 214-249 by frame) are refused, and a free white without such frames wandered 226-305.
+WHITE_NEAR = 0.95
+WHITE_MIN_PX = 20
+WHITE_FRAMES = 2
+WHITE_SPREAD = 10 / 255
 
 
 def prepared(nef: str, target: str) -> dict:
@@ -168,6 +178,22 @@ def robust(r: np.ndarray, sm: np.ndarray) -> np.ndarray:
     c = ROBUST
     s = np.where(e > 1e-9, np.sqrt(c * c * np.log1p(e * e / (c * c))) / np.maximum(e, 1e-9), 1.0)
     return r * s[:, None]
+
+
+def white_level(pairs: list) -> tuple[float, list[float]]:
+    """The value the curve end is pinned to (see WHITE_NEAR) and the per-frame target whites it came from.
+    Pairs without a whole developed frame (fb: scene blocks, chart patches) give no evidence."""
+    meds = []
+    for q in pairs:
+        fb = getattr(q, "fb", None)
+        if fb is None:
+            continue
+        w = fb.min(1) >= WHITE_NEAR
+        if w.sum() >= WHITE_MIN_PX:
+            meds.append(float(np.median(q.ft[w].mean(1))))
+    if len(meds) >= WHITE_FRAMES and max(meds) - min(meds) <= WHITE_SPREAD:
+        return float(np.median(meds)), meds
+    return 1.0, meds
 
 
 def start(name: str) -> np.ndarray:
@@ -269,9 +295,14 @@ class Matcher:
     def score(self, q: Pair, p: M.Params) -> float:
         return float(C.de2000(C.srgb_to_lab(self.predict(q, p, True)), q.ttlab).mean())
 
-    def fit(self, pairs: list[Pair], iters=30, all_starts=False) -> np.ndarray:
+    def fit(self, pairs: list[Pair], iters=30, all_starts=False, extra: dict | None = None) -> np.ndarray:
         """LM from the first STARTS entry, from the others only if it got stuck (STUCK) or all_starts;
-        the lowest cost wins (its name lands in self.init, the costs of the starts run in self.starts)."""
+        extra {name: x} are further starts that always run (a previous profile, --chart --from);
+        the lowest cost wins (its name lands in self.init, the costs of the starts run in self.starts).
+        The curve end is pinned to white_level(pairs) (self.white, self.frame_whites)."""
+        white, self.frame_whites = white_level(pairs)
+        self.white = white
+
         def fn(x):
             p = unpack(x)
             r = [robust(C.weighted(q.W, C.srgb_to_lab(q.px(p)) - q.tlab), q.sm).ravel()
@@ -281,7 +312,7 @@ class Matcher:
             k = knots(x)
             b = x[:F.NB].reshape(8, 3)
             return np.r_[np.concatenate(r), F.SMOOTH * 100 * np.diff(k, 2) * F.BEND,
-                         F.RIDGE * x[:F.NB + F.NG], RING * (b - np.roll(b, 1, 0)).ravel(), F.WHITE * (k[-1] - 1),
+                         F.RIDGE * x[:F.NB + F.NG], RING * (b - np.roll(b, 1, 0)).ravel(), F.WHITE * (k[-1] - white),
                          extra_penalty(x)]
 
         runs = {}
@@ -290,6 +321,8 @@ class Matcher:
             runs[name] = F.lm(fn, start(name), iters, info)
             if info["run"] >= STUCK and not all_starts:
                 break
+        for name, x0 in (extra or {}).items():
+            runs[name] = F.lm(fn, full(x0).copy(), iters, {})
         self.starts = {name: float(cost) for name, (_, cost) in runs.items()}
         self.init = min(runs, key=lambda k: runs[k][1])
         return runs[self.init][0]
@@ -384,12 +417,13 @@ class Refiner:
         return {"a": d["x"], "t": d["y"], "n0": n0, "n1": n1, "nef": nef, "ncc": 1.0, "trust": None}
 
     def fit(self, photos: list[Rendered], iters=25) -> np.ndarray:
+        white = min(float(knots(self.x0)[-1]), 1.0)     # the previous version's white point stays
         def fn(x):
             p = unpack(x)
             r = [C.weighted(q.W, C.srgb_to_lab(q.predict(p)) - q.tlab).ravel() / np.sqrt(len(q.a) * len(photos)) for q in photos]
             k = knots(x)
             return np.r_[np.concatenate(r), F.SMOOTH * 100 * np.diff(k, 2) * F.BEND,
-                         TRUST * (x - self.x0)[:F.NB + F.NG], TRUST * (x - self.x0)[NX:], F.WHITE * (k[-1] - 1)]
+                         TRUST * (x - self.x0)[:F.NB + F.NG], TRUST * (x - self.x0)[NX:], F.WHITE * (k[-1] - white)]
         return F.lm(fn, self.x0.copy(), iters)[0]
 
     def score(self, x: np.ndarray, test: Rendered) -> float:
@@ -730,7 +764,10 @@ def run_chart_refine(name: str, source: str, prev: str, hold: str | None, group_
     print("file:", path)
 
 
-def run_chart(name: str, source: str, hold: str | None, group_w: float):
+def run_chart(name: str, source: str, hold: str | None, group_w: float, prev: str | None = None):
+    """prev (--from): a finished profile of out/ (its x.npy) as one more start. On the chart sheets after the
+    2026-11-26 development retraining the zero/zones starts stopped at a predicted dE of 2.90 while LM from
+    x100v_cc_chart_r2 reached 2.17 (spec/roadmap.md, the local-minimum research item)."""
     CH = charts_module()
     if os.path.isdir(source):
         paths = CH.files_in(source)
@@ -750,10 +787,21 @@ def run_chart(name: str, source: str, hold: str | None, group_w: float):
     print(f"pairs in fit {len(fit_pts)}, patches {int(fit_mask.sum())}; held out {hold or 'nothing'}: pairs {len(held_pts)}")
     # all starts: on the chart sheets (2026-11-26) the "zero" start ended in a local minimum without
     # looking stuck, cost 46.4, while "zones" reached 37.7 (own dE 2.98 -> 2.37, held-out sheet 2.81 -> 2.19)
-    x = m.fit(fit_pts, all_starts=True)
+    extra = None
+    if prev:
+        xp = os.path.join(HERE, "out", prev, "x.npy")
+        if not os.path.exists(xp):
+            sys.exit(f"--from {prev}: no {xp}")
+        extra = {prev: np.load(xp)}
+    x = m.fit(fit_pts, all_starts=True, extra=extra)
     print("start costs:", ", ".join(f"{k} {v:.1f}" for k, v in m.starts.items()), "->", m.init)
     ctrl, path = write(name, x)
     p = M.params_of(ctrl)
+    if prev:
+        p0 = unpack(full(extra[prev]))
+        chart_report(m, fit_pts, p0, f"{prev} as is (own points):")
+        if held_pts:
+            chart_report(m, held_pts, p0, f"{prev} as is, held out ({hold}):")
     chart_report(m, fit_pts, p, "fit (own points, for reference only):")
     if held_pts:
         chart_report(m, held_pts, p, f"held out ({hold}):")
@@ -798,15 +846,15 @@ def main():
         return
     if sys.argv[1] == "--chart":
         args = sys.argv[2:]
-        opts = {"--hold": None, "--groups": str(CHART_GROUP_W)}
+        opts = {"--hold": None, "--groups": str(CHART_GROUP_W), "--from": None}
         for k in list(opts):
             if k in args:
                 i = args.index(k)
                 opts[k] = args[i + 1]
                 del args[i:i + 2]
         if len(args) != 2 or not os.path.exists(args[1]):
-            sys.exit("usage: python3 match.py --chart name folder|patches.npz [--hold sheet=N|series=N|ev=N] [--groups 1.5]")
-        run_chart(args[0], args[1], opts["--hold"], float(opts["--groups"]))
+            sys.exit("usage: python3 match.py --chart name folder|patches.npz [--hold sheet=N|series=N|ev=N] [--groups 1.5] [--from prev]")
+        run_chart(args[0], args[1], opts["--hold"], float(opts["--groups"]), opts["--from"])
         return
     if sys.argv[1] == "--scene":
         if len(sys.argv) <= 3 or (len(sys.argv) - 3) % 2:
@@ -844,6 +892,9 @@ def main():
         print("  advice:", tip)
     x = m.fit(pairs)
     print("starts:", ", ".join(f"{k} {v:.4f}" for k, v in m.starts.items()), "->", m.init)
+    whites = ", ".join(f"{v * 255:.0f}" for v in m.frame_whites) or "none"
+    print(f"white point: {m.white * 255:.1f} (target white in frames with a white neutral: {whites})"
+          if m.white < 1 else f"white point: 255 (target white in frames with a white neutral: {whites})")
     det = fit_detail(x, files, gains) if detail_on else None
     if det:
         print(f"detail: clarity {det['values']['clarity']:+.2f}, mid-range {det['values']['mid_sharpening']:+.2f} "

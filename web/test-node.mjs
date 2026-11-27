@@ -410,12 +410,13 @@ async function level1f(ctx) {
 
   // --- 1f lm: the LM solver on the synthetic problems (lm/synth.json, spec §6.7) ---
   const lmFix = JSON.parse(await readFile(path.join(HERE, "golden/lm/synth.json"), "utf8"));
-  const lmXTol = { exp: 1e-6, singular: 1e-6, flat: 1e-6 };   // measured 2026-11-19: <= 4.9e-15
+  const lmXTol = { exp: 1e-6, singular: 1e-6, flat: 1e-6, curve: 1e-6 };   // measured 2026-11-19: <= 4.9e-15
   for (const pr of lmFix.problems) {
     const xv = Float64Array.from(pr.x), yv = Float64Array.from(pr.y);
     let fn;
     if (pr.name === "exp") fn = (v) => { const out = new Float64Array(xv.length); for (let i = 0; i < xv.length; i++) out[i] = Math.exp(v[0] + v[1] * xv[i]) - yv[i]; return out; };
     else if (pr.name === "singular") fn = (v) => { const out = new Float64Array(xv.length); for (let i = 0; i < xv.length; i++) out[i] = (v[0] + v[1]) * xv[i] - yv[i]; return out; };
+    else if (pr.name === "curve") fn = (v) => { const k = F.knotsOf(v); const out = new Float64Array(yv.length); for (let i = 0; i < yv.length; i++) out[i] = k[i] - yv[i]; return out; };
     else fn = (v) => { const out = new Float64Array(xv.length); for (let i = 0; i < xv.length; i++) out[i] = v[1] * xv[i] - yv[i]; return out; };
     const t0 = Date.now();
     const got = F.lm(fn, Float64Array.from(pr.x0), 60);
@@ -463,6 +464,28 @@ async function level1f(ctx) {
     const same = r.length === expected.length
       && r.every((v, i) => Math.abs(v - expected[i]) <= 1e-9);   // the Lab round-trip is not bit-exact
     report(same, `1f residual assembly: ${r.length} terms, hand-computed §3.4 vector${same ? "" : " — MISMATCH"}`);
+  }
+
+  // --- 1f white point: whiteLevel (match.white_level, test_match.test_white_level) on hand-made frames,
+  //     and the residual's white term WHITE * (k[-1] - white) ---
+  {
+    const frame = (nWhite, tv) => {
+      const n = nWhite + 10, b = new Float64Array(n * 3), t = new Float64Array(n * 3);
+      for (let i = 0; i < n * 3; i++) { const w = i < nWhite * 3; b[i] = w ? 1 : 0.5; t[i] = w ? tv : 0.4; }
+      return { b, t };
+    };
+    const n = F.WHITE_MIN_PX;
+    const two = F.whiteLevel([frame(n, 0.945), frame(n + 5, 0.94), frame(0, 0.5)]);
+    const one = F.whiteLevel([frame(n, 0.945)]).white;
+    const few = F.whiteLevel([frame(n, 0.945), frame(n - 1, 0.94)]).white;
+    const apart = F.whiteLevel([frame(n, 0.84), frame(n, 0.98)]).white;
+    const x = F.zeroInit();
+    const r1 = F.residual([], x), r9 = F.residual([], x, null, 0.9);
+    const wi = r1.length - 7;                    // the white term precedes the 6 extra-slider terms
+    const termOk = Math.abs(r9[wi] - r1[wi] - F.WHITE * 0.1) <= 1e-12 && r1.every((v, i) => i === wi || v === r9[i]);
+    report(Math.abs(two.white - 0.9425) <= 1e-12 && two.frameWhites.length === 2 && one === 1 && few === 1 && apart === 1 && termOk,
+      `1f white point: two agreeing frames ${two.white.toFixed(4)}, one frame ${one}, too few pixels ${few}, ` +
+      `disagreeing ${apart}, residual term ${termOk ? "ok" : "MISMATCH"}`);
   }
 
   // --- the models: the CPU dev model + the profile model (the renderer's own inputs) ---

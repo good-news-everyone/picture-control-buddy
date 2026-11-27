@@ -102,6 +102,23 @@ def test_analyze():
     check("dE" in out.getvalue(), "the report prints")
 
 
+
+def test_white_level():
+    """match.white_level: the curve end follows the targets' white where the neutral is white, only
+    with agreeing evidence from at least WHITE_FRAMES frames (research/startbank, 2026-11-27)."""
+    class Q:
+        def __init__(self, white_px, target):
+            self.fb = np.r_[np.ones((white_px, 3)), np.full((100, 3), 0.5)]
+            self.ft = np.r_[np.full((white_px, 3), target), np.full((100, 3), 0.4)]
+
+    n = match.WHITE_MIN_PX
+    w, meds = match.white_level([Q(n, 0.945), Q(n + 5, 0.94), Q(0, 0.5)])
+    check(abs(w - 0.9425) < 1e-9 and len(meds) == 2, f"two agreeing frames set the white ({w:.4f})")
+    check(match.white_level([Q(n, 0.945)])[0] == 1.0, "one frame is not enough: the pin to 1")
+    check(match.white_level([Q(n, 0.945), Q(n - 1, 0.94)])[0] == 1.0, "too few white pixels: the pin to 1")
+    check(match.white_level([Q(n, 0.84), Q(n, 0.98)])[0] == 1.0, "frames that disagree (adaptive whites): the pin to 1")
+    check(match.white_level([match.Points.__new__(match.Points)])[0] == 1.0, "points without a frame give no evidence")
+
 def main():
     for name, fn in sorted({k: v for k, v in globals().items() if k.startswith("test_")}.items()):
         fn()

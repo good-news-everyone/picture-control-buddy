@@ -8,6 +8,8 @@ profile_model (data/profile_model.npz, reference-test level 5):
   profile.json — constants and table offsets into profile.bin (in float32 elements, little-endian).
   profile.bin — all flat model tables one after another, each in C order of its numpy shape:
     blender  (36, NN, 3)  — the order of the 36 keys is given by the blender_order field: (set, attribute, sign);
+  profile.json levels (optional) = {knee, top, table (8 colors, 3 attributes, sign +/-)}: the effective slider
+    magnitude at top for each blender color side, linear from the knee (profile_model.Model.effective).
     grade_<zone> (8, NN, 3) for each of the three zones (grading, GRADE_HUES directions);
     shares (8, SHARE_K) — blender color shares over hue; may be absent, then sectors are used;
     tone (5, 7, 257) — Y' curves of the tonal sliders at TONE_LEVELS;
@@ -126,6 +128,9 @@ def export_profile(out: str):
         "YCC_INV": np.linalg.inv(profile_model.YCC).tolist(),
         "LUMA": profile_model.M.LUMA.tolist(),
         "blender_order": blender_order,
+        **({"levels": {"knee": profile_model.LEVEL_KNEE, "top": profile_model.LEVEL_TOP,
+                       "table": [[[float(model.levels.get((c, a, g), profile_model.LEVEL_TOP)) for g in (1, -1)]
+                                  for a in profile_model.ATTRS] for c in profile_model.np3.COLORS]}} if model.levels else {}),
         "tables": tables,
         **({"zone_grid": zone_grid} if zone_grid else {}),
     }

@@ -66,7 +66,17 @@ help more than more grid cells now. Random recipes with chroma 40-80 in all zone
 `renders/sweep/nxcheck` (frames partly outside the grid training): Blending 4 with strong zone
 brightness 2.35 -> 1.30, Blending 0 1.96 -> 1.13, Blending 50 unchanged.
 
-The response is linear in the slider value up to ±60 (`fit.LIMIT`). On 14 finished profiles
+The blender response is linear in the slider value up to ±60 (`LEVEL_KNEE`). Past it every (color, attribute,
+sign) has an effective level at ±100 (`Model.levels`, `train_levels`, `python3 profile_model.py levels`, from the
+single-color ±100 probes of `sweep.py range` = `data/sweep14.npz`): the base table is used with the magnitude
+`60 + (|v| - 60) (top - 60) / 40`. One number per slider side: per-pixel residual tables fitted the singles better
+but made random recipes worse on held-out frames (yellow hue ±97: 2.52 -> 4.04). The measured tops agree with the
+colors_sa check: chroma −100 acts stronger than linear (blue 239, green 191, red 153), chroma +100 weaker (green 78,
+yellow 80, orange 84), magenta brightness +100 weaker (66). Held out by frame (train on 5 of 6, test the 6th), base ->
+levels: sets at 80 / 100 (not in the training) chroma 1.07 / 1.63 -> 0.99 / 1.28, hue 1.35 / 1.86 -> 1.20 / 1.59;
+singles at 100 chroma 0.75 -> 0.67, hue 0.80 -> 0.73, brightness unchanged; random recipes up to ±100 1.86 -> 1.89
+(flat; their error is the grading in two zones at chroma 70-100, 8.5-9.4, outside realistic profiles). Zone chroma
+60 / 80 / 100 at Blending 50 is 0.68 / 0.78 / 1.08 with the existing model (no change needed). On 14 finished profiles
 outside the training the model gives dE 1.07 vs 2.32 for the old on-screen chart model
 (details in `spec/results.md`).
 

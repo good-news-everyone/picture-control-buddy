@@ -20,8 +20,13 @@ export const NC = 20;          // curve increments at XS
 export const NX = NB + NG + NC;
 export const SMOOTH = 0.3;
 export const RIDGE = 0.012;
-export const LIMIT = 60.0;     // sweeps measured the response up to +-60; beyond is extrapolation
-export const WHITE = 30.0;     // the curve end is pinned to 1
+export const LIMIT = 100.0;    // the full slider range: the range pack (sweep.py range) measured it to +-100
+export const WHITE = 30.0;     // the curve end is pinned to whiteLevel (1 without evidence)
+// the white point evidence (match.WHITE_NEAR etc.): frames where the neutral is white in all channels
+export const WHITE_NEAR = 0.95;
+export const WHITE_MIN_PX = 20;
+export const WHITE_FRAMES = 2;
+export const WHITE_SPREAD = 10 / 255;
 export const RING = 0.02;      // neighboring colors of the wheel pull towards each other
 export const BEND = Float64Array.from([...Array(14).fill(1), ...Array(4).fill(0.25)]); // the shoulder bends steeper
 export const EXTRA_DEFAULT = Float64Array.from([0.0, 0.0, 0.0, 0.0, 50.0, 0.0]); // Sat, zone bright H/M/S, Blending, Balance
@@ -192,14 +197,42 @@ function predict(px, p, x, stage) {
   return px.apply(p, e.before);
 }
 
+/** np.median of a Float64Array (the mean of the two middle values for an even count). */
+function median(a) {
+  const s = Float64Array.from(a).sort();
+  const h = s.length >> 1;
+  return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
+}
+
+/**
+ * match.white_level: the value the curve end is pinned to and the per-frame target whites. For each
+ * pair with a whole developed frame (q.b, q.t: prepareFitPair) the median of the target's channel mean
+ * over the pixels whose neutral is >= WHITE_NEAR in all channels, when it has WHITE_MIN_PX of them;
+ * the median of those frame whites when at least WHITE_FRAMES agree within WHITE_SPREAD, else 1.
+ */
+export function whiteLevel(pairs) {
+  const meds = [];
+  for (const q of pairs) {
+    if (!q.b || !q.t) continue;
+    const vals = [];
+    for (let i = 0; i < q.b.length; i += 3) {
+      if (q.b[i] >= WHITE_NEAR && q.b[i + 1] >= WHITE_NEAR && q.b[i + 2] >= WHITE_NEAR)
+        vals.push((q.t[i] + q.t[i + 1] + q.t[i + 2]) / 3);
+    }
+    if (vals.length >= WHITE_MIN_PX) meds.push(median(vals));
+  }
+  const ok = meds.length >= WHITE_FRAMES && Math.max(...meds) - Math.min(...meds) <= WHITE_SPREAD;
+  return { white: ok ? median(meds) : 1, frameWhites: meds };
+}
+
 /**
  * The residual as an LM objective with the staged-Jacobian hook: fn(x) = residual(pairs, x)
  * plus fn.anchor(x), called by lm before each Jacobian (later calls reuse the anchor's
  * stages where exact). Used by both the sync fit and the parallel Jacobian helpers.
  */
-export function makeResidual(pairs) {
+export function makeResidual(pairs, white = 1) {
   let stage = null;
-  const fn = (x) => residual(pairs, x, stage);
+  const fn = (x) => residual(pairs, x, stage, white);
   fn.anchor = (x) => { stage = makeStage(x); };
   return fn;
 }
@@ -219,9 +252,9 @@ export function robustScale(e) {
  * Cauchy loss of match.robust, its norm over q.sm = sqrt(mult)) and the near-white one-sided
  * clip penalty (cmask channels penalized only when darker), both over sqrt(n_q * P); then the
  * shared regularization tail: SMOOTH*100*diff(k,2)*BEND, RIDGE*x[:30], RING*(b - roll(b,1)),
- * WHITE*(k[-1] - 1), RIDGE*(extra - EXTRA_DEFAULT).
+ * WHITE*(k[-1] - white) (white: whiteLevel, 1 by default), RIDGE*(extra - EXTRA_DEFAULT).
  */
-export function residual(pairs, x, stage = null) {
+export function residual(pairs, x, stage = null, white = 1) {
   const P = pairs.length;
   const p = unpackParams(x);
   const k = knotsOf(x);
@@ -260,7 +293,7 @@ export function residual(pairs, x, stage = null) {
     const prev = ((i + 7) % 8) * 3;              // np.roll(b, 1, 0): row i minus row i-1
     for (let j = 0; j < 3; j++) out[o++] = RING * (x[i * 3 + j] - x[prev + j]);
   }
-  out[o++] = WHITE * (k[NC - 1] - 1);
+  out[o++] = WHITE * (k[NC - 1] - white);
   for (let i = 0; i < 6; i++) out[o++] = RIDGE * (x[NX + i] - EXTRA_DEFAULT[i]);
   return out;
 }
@@ -311,16 +344,22 @@ export function solveDense(A, b) {
 
 const dot = (r) => { let s = 0; for (let i = 0; i < r.length; i++) s += r[i] * r[i]; return s; };
 
+/** The curve block x[NB+NG, NX) (black level and increments, |c| in knotsOf): non-negative in lm. */
+const isCurve = (i) => i >= NB + NG && i < NX;
+
 /**
- * One central-difference Jacobian column: (fn(x + h e_i) - fn(x - h e_i)) / 2h, length m.
+ * One central-difference Jacobian column: (fn(x + h e_i) - fn(x - h e_i)) / 2h, length m. In the
+ * curve block a lower point below zero is taken at zero: (fn(x + h e_i) - fn(x with x_i = 0)) / (x_i + h)
+ * (fit.lm: with |c| the central difference at c ~ 0 is zero and the entry never leaves zero).
  * xp/xm are scratch copies of x (restored on return). Shared by the local Jacobian and the
  * parallel helpers (lib/fit-jac-worker.js), so both produce identical columns.
  */
 export function jacobianColumn(fn, x, i, step, xp = Float64Array.from(x), xm = Float64Array.from(x)) {
-  xp[i] = x[i] + step; xm[i] = x[i] - step;
+  const atZero = isCurve(i) && x[i] < step;
+  xp[i] = x[i] + step; xm[i] = atZero ? 0 : x[i] - step;
   const rp = fn(xp), rm = fn(xm);
   xp[i] = x[i]; xm[i] = x[i];
-  const inv = 1 / (2 * step);
+  const inv = atZero ? 1 / (x[i] + step) : 1 / (2 * step);
   const col = new Float64Array(rp.length);
   for (let j = 0; j < col.length; j++) col[j] = (rp[j] - rm[j]) * inv;
   return col;
@@ -352,6 +391,7 @@ function* lmCore(fn, x, iters, hooks) {
   const onIteration = hooks.onIteration;
   x = Float64Array.from(x);
   const nx = x.length;
+  for (let i = NB + NG; i < Math.min(NX, nx); i++) x[i] = Math.abs(x[i]);   // the curve block: |c| once
   let lam = 1e-2;
   let r = fn(x);
   let cost = dot(r);
@@ -377,6 +417,9 @@ function* lmCore(fn, x, iters, hooks) {
     }
     for (let i = 0; i < nx; i++)
       for (let j = i + 1; j < nx; j++) A[j * nx + i] = A[i * nx + j];
+    // the active set: a curve entry at zero whose gradient points below zero stays out of the solve
+    const free = [];
+    for (let i = 0; i < nx; i++) if (!(isCurve(i) && x[i] <= 0 && g[i] > 0)) free.push(i);
     let accepted = false;
     for (let inner = 0; inner < 12; inner++) {
       let maxDiag = 0;
@@ -384,9 +427,21 @@ function* lmCore(fn, x, iters, hooks) {
       const M = Float64Array.from(A);
       for (let i = 0; i < nx; i++)
         M[i * nx + i] += lam * Math.max(A[i * nx + i], 1e-4 * maxDiag);
-      const d = solveDense(M, Float64Array.from(g, (v) => -v));
+      let d;
+      if (free.length === nx) d = solveDense(M, Float64Array.from(g, (v) => -v));
+      else {
+        const nf = free.length, Mf = new Float64Array(nf * nf), gf = new Float64Array(nf);
+        for (let a = 0; a < nf; a++) {
+          gf[a] = -g[free[a]];
+          for (let b = 0; b < nf; b++) Mf[a * nf + b] = M[free[a] * nx + free[b]];
+        }
+        const df = solveDense(Mf, gf);
+        d = new Float64Array(nx);
+        for (let a = 0; a < nf; a++) d[free[a]] = df[a];
+      }
       const y = Float64Array.from(x);
       for (let i = 0; i < nx; i++) y[i] += d[i];
+      for (let i = NB + NG; i < Math.min(NX, nx); i++) y[i] = Math.max(0, y[i]);
       for (let i = 0; i < NB; i++) y[i] = Math.min(LIMIT, Math.max(-LIMIT, y[i]));
       for (let z = 0; z < 3; z++) {              // grade (u, v) pairs to length <= LIMIT
         const nrm = Math.hypot(y[NB + z * 2], y[NB + z * 2 + 1]);
@@ -413,7 +468,10 @@ function* lmCore(fn, x, iters, hooks) {
 }
 
 /**
- * Levenberg-Marquardt with a numerical jacobian and bounds on blender/grade (fit.lm).
+ * Levenberg-Marquardt with a numerical jacobian and bounds on blender/grade (fit.lm). The curve
+ * block is non-negative with an active set at zero (fit.lm): folded to |c| at the start, its
+ * columns start at zero (jacobianColumn), an entry at zero pushed below it by the gradient is
+ * left out of the solve, steps are clipped at zero.
  * lam0 = 1e-2, success /3 (min 1e-6), failure x3, at most 12 inner tries, stop on an outer
  * iteration without a step. The damped normal system adds lam * diag(max(diag, 1e-4*max(diag)))
  * (fit.lm's lower bound for flat Jacobian columns) and is solved by solveDense.
@@ -453,37 +511,42 @@ function startHooks(hooks, s, iters) {
   return { ...hooks, onIteration: on ? (run, _req, cost, lam) => on(s * iters + run, (s + 1) * iters, cost, lam) : undefined };
 }
 
-/** The lowest-cost run of the STARTS (match.Matcher.fit) with init (its name) and starts (name -> cost). */
-function bestOf(runs) {
+/** The lowest-cost run of the STARTS (match.Matcher.fit) with init (its name), starts (name -> cost)
+ *  and the white point the curve end was pinned to (wl: whiteLevel). */
+function bestOf(runs, wl) {
   let best = runs[0];
   for (const r of runs) if (r.cost < best.cost) best = r;
-  return { ...best.r, init: best.name, starts: Object.fromEntries(runs.map((r) => [r.name, r.cost])) };
+  return { ...best.r, init: best.name, starts: Object.fromEntries(runs.map((r) => [r.name, r.cost])),
+           white: wl.white, frameWhites: wl.frameWhites };
 }
 
 /** The full browser fit: match.Matcher.fit — LM from the first STARTS entry, from the others only
  *  while the runs get stuck (STUCK); the lowest cost wins. pairs — the prepareFitPair objects.
  *  A cancelled start returns its partial result as is. */
 export function fit(pairs, iters = 30, hooks = {}) {
+  const wl = whiteLevel(pairs);
   const runs = [];
   for (let s = 0; s < STARTS.length; s++) {
-    const r = lm(makeResidual(pairs), startInit(STARTS[s][1]), iters, startHooks(hooks, s, iters));
+    const r = lm(makeResidual(pairs, wl.white), startInit(STARTS[s][1]), iters, startHooks(hooks, s, iters));
     if (r.cancelled) return r;
     runs.push({ name: STARTS[s][0], cost: r.cost, r });
     if (r.iterations.run >= STUCK) break;
   }
-  return bestOf(runs);
+  return bestOf(runs, wl);
 }
 
-/** fit with an external parallel Jacobian (lib/fit-pool.js) — same result as fit(). */
+/** fit with an external parallel Jacobian (lib/fit-pool.js, built on the same pairs: it pins the same
+ *  whiteLevel) — same result as fit(). */
 export async function fitAsync(pairs, iters, hooks, jacobian) {
+  const wl = whiteLevel(pairs);
   const runs = [];
   for (let s = 0; s < STARTS.length; s++) {
-    const r = await lmAsync(makeResidual(pairs), startInit(STARTS[s][1]), iters, startHooks(hooks, s, iters), jacobian);
+    const r = await lmAsync(makeResidual(pairs, wl.white), startInit(STARTS[s][1]), iters, startHooks(hooks, s, iters), jacobian);
     if (r.cancelled) return r;
     runs.push({ name: STARTS[s][0], cost: r.cost, r });
     if (r.iterations.run >= STUCK) break;
   }
-  return bestOf(runs);
+  return bestOf(runs, wl);
 }
 
 // ---------- the control (match.control + fit.control + make_pack.curve_from, spec §3.3/§6.8) ----------

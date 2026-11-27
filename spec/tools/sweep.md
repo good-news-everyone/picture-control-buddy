@@ -15,9 +15,12 @@ python3 sweep.py tools        # 10 frames, 118 profiles: Saturation, tonal slide
 python3 sweep.py detail       # 4 frames, 29 profiles: Sharpening, Mid-range, Clarity, pairs, order with curve
                               #   (export TIFF at FULL size, then: python3 detail.py collect detail)
 python3 sweep.py colors-sa    # 6 South Africa frames, 103 profiles: strong +-100 of blue, cyan, orange, red
+python3 sweep.py range        # 6 South Africa frames, 169 profiles: blender sets at 80/100, every color alone
+                              #   at +-100, zone chroma 60/80/100 on eight hues, 24 random recipes up to +-100
+                              #   (hard links instead of NEF copies; an interrupted pack resumes)
 python3 sweep.py chart        # continuous-tone chart image for shooting off the screen
 python3 sweep.py chart-pack DSC_xxxx   # the "colors" profile set on a chart shot
-python3 sweep.py extract [colors|colors_sa|tools]   # collect exports -> data/sweep<N>.npz
+python3 sweep.py extract [colors|colors_sa|tools|range]   # collect exports -> data/sweep<N>.npz
 ```
 
 ## How it works
