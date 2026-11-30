@@ -66,5 +66,6 @@ present locally; a fresh clone only supports the tests below.
 - `cd web && node test.mjs --only 1k` — the UI translation dictionaries (Node, instant)
 - `cd web && node test.mjs` — full browser pipeline suite (needs Firefox and
   `puppeteer-core` from `web/node_modules`); levels 1/1a/8 additionally need
-  the raw files in `_local/` and are skipped otherwise
+  the raw files in `_local/` and are skipped otherwise; files the pages download (NP3 exports, the recipes) go to a
+  temporary folder (`np3-fit-test-downloads-*` in the system temp dir) that is removed when the run ends
 - `python3 web/export_model.py` — re-export `web/model/` from `data/*.npz`
