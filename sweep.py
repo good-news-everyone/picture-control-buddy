@@ -42,6 +42,9 @@ same copy's .nksc. In NX Studio all that remains is to select everything and exp
     python3 sweep.py extract range       # -> data/sweep14.npz
     python3 sweep.py chart     # continuous-tone chart for shooting off the screen -> renders/sweep/chart/hue_chart.png
     python3 sweep.py chart-pack DSC_xxxx   # the same profile set on a chart shot -> renders/sweep/chart_colors
+    python3 sweep.py adl       # Active D-Lighting: 19 frames x sidecar ADL values 0..8 with the neutral profile, plus
+                               # 4 copies of DSC_7100 to set Low / Normal / High / Extra high by hand in NX (the mapping)
+                               # -> renders/sweep/adl (export TIFF 8 bit, sRGB, long side 1512 into adl/tif/)
 
 The first pack (10 frames, 120 profiles, full_v1) was deleted; its shrunk exports are in data/sweep.npz.
 Of the second (full) only the NEUTRAL and R-* TIFFs remain, the probe TIFFs were deleted: they are
@@ -177,6 +180,79 @@ def adl_as_shot(sidecar: bytes) -> bytes:
     """
     sidecar = re.sub(rb"(&lt;ApplyActiveDLightingFilter&gt;)\w+(&lt;)", rb"\g<1>true\g<2>", sidecar, count=1)
     return re.sub(rb"(&lt;ActiveDLightingFilter&gt;)\d+(&lt;)", rb"\g<1>1\g<2>", sidecar, count=1)
+
+
+def adl_set(sidecar: bytes, value: int) -> bytes:
+    """Active D-Lighting in NX set to a sidecar value: 0 = Off and 1 = as shot are known (2026-11-10, 2026-11-28);
+    the values of Low / Normal / High / Extra high are probed by the `adl` pack."""
+    sidecar = re.sub(rb"(&lt;ApplyActiveDLightingFilter&gt;)\w+(&lt;)", rb"\g<1>true\g<2>", sidecar, count=1)
+    return re.sub(rb"(&lt;ActiveDLightingFilter&gt;)\d+(&lt;)", rb"\g<1>%d\g<2>" % value, sidecar, count=1)
+
+
+def camera_adl(nef: str) -> int | None:
+    """The in-camera ADL of a NEF: MakerNote tag 0x0022 (0 Off, 1 Low, 3 Normal, 5 High, 7 Extra High, 65535 Auto),
+    read with a minimal TIFF walk (no exiv2 needed)."""
+    import struct
+    buf = open(nef, "rb").read(4 << 20)
+    end = "<" if buf[:2] == b"II" else ">"
+
+    def ifd(off: int, e: str, base: int = 0) -> dict:
+        n = struct.unpack(e + "H", buf[base + off:base + off + 2])[0]
+        out = {}
+        for i in range(n):
+            p = base + off + 2 + 12 * i
+            tag = struct.unpack(e + "H", buf[p:p + 2])[0]
+            out[tag] = buf[p + 8:p + 12]
+        return out
+    exif = struct.unpack(end + "I", ifd(struct.unpack(end + "I", buf[4:8])[0], end)[0x8769])[0]
+    base = struct.unpack(end + "I", ifd(exif, end)[0x927C])[0] + 10      # "Nikon\0" + version, then a TIFF header
+    e2 = "<" if buf[base:base + 2] == b"II" else ">"
+    v = ifd(struct.unpack(e2 + "I", buf[base + 4:base + 8])[0], e2, base).get(0x22)
+    return None if v is None else struct.unpack(e2 + "H", v[:2])[0]
+
+
+# The ADL pack (2026-11-30): for an ADL preview in the web editor. Camera ADL Off frames first (our neutral is
+# NX's Off render there), then Normal and Low ones (our neutral is trained "as shot"). Contrasty scenes, a night
+# and two interiors; picked from the clean sidecar sets (renders/sa sidecars carry Brightness +0.28).
+ADL_FRAMES = ("DSC_7100", "DSC_7030", "DSC_6969", "DSC_7072", "DSC_7181", "DSC_6840", "DSC_6878", "DSC_6757",
+              "DSC_6755", "DSC_7155", "DSC_6995",                                    # camera Off
+              "DSC_6132", "DSC_6582", "DSC_6702", "DSC_6299", "DSC_5940",            # camera Normal
+              "DSC_4918", "DSC_4985", "DSC_5210")                                    # camera Low
+ADL_VALUES = tuple(range(9))
+ADL_MANUAL_FRAME = "DSC_7100"
+ADL_MANUAL = ("LOW", "NORMAL", "HIGH", "XHIGH")
+
+
+def adl_pack(folder: str = "adl") -> str:
+    """Hard links of the frames, each with the neutral profile and the sidecar ADL value v (`<stem>-ADL<v>.NEF`),
+    and `<ADL_MANUAL_FRAME>-SET-<LEVEL>.NEF` copies (ADL as shot) on which the level is set by hand in NX: their
+    sidecars give the real values of the levels."""
+    dest = os.path.join(ROOT, folder)
+    side = os.path.join(dest, "NKSC_PARAM")
+    os.makedirs(side, exist_ok=True)
+    neutral = np3.serialize(MP.neutral("NPF-NEUTRAL"))
+    made = []
+
+    def one(stem: str, name: str, value: int | None) -> None:
+        nef = find_nef(stem)
+        target = os.path.join(dest, name)
+        if not os.path.exists(target):
+            try:
+                os.link(nef, target)
+            except OSError:
+                subprocess.run(["cp", "--reflink=auto", nef, target], check=True)
+        template = open(os.path.join(os.path.dirname(nef), "NKSC_PARAM", stem + ".NEF.nksc"), "rb").read()
+        sc = adl_set(template, 1 if value is None else value)
+        open(os.path.join(side, name + ".nksc"), "wb").write(embed(sc, neutral))
+        made.append({"file": name, "frame": stem, "adl": value, "camera_adl": camera_adl(nef)})
+
+    for stem in ADL_FRAMES:
+        for v in ADL_VALUES:
+            one(stem, f"{stem}-ADL{v}.NEF", v)
+    for level in ADL_MANUAL:
+        one(ADL_MANUAL_FRAME, f"{ADL_MANUAL_FRAME}-SET-{level}.NEF", None)
+    json.dump(made, open(os.path.join(dest, "manifest.json"), "w"), ensure_ascii=False, indent=1)
+    return dest
 
 
 def embed(sidecar: bytes, data: bytes) -> bytes:
@@ -1016,6 +1092,8 @@ def main():
         print(chart())
     elif sys.argv[1:2] == ["chart-pack"] and len(sys.argv) == 3:
         print(pack("chart_colors", [sys.argv[2]], colors()))
+    elif sys.argv[1:] == ["adl"]:
+        print(adl_pack())
     elif sys.argv[1:2] == ["extract"]:
         extract(*sys.argv[2:3])
     else:
