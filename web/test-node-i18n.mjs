@@ -1,5 +1,6 @@
 // Level 1k (spec/web-tests.md): the UI translation dictionaries (lib/i18n.js), Node, no browser.
-// Per page family — the landing (index.html, lib/i18n-landing-*.js), the profile editor
+// Per page family — the landing (index.html, lib/i18n-landing-*.js), the Fuji recipes page (recipes.html,
+// lib/i18n-recipes-*.js), the profile editor
 // (picture-control-editor*.html + the modules reachable from lib/editor-app.js,
 // lib/i18n-editor-*.js) and the fitting wizard (picture-control-jpg-fit.html + the modules
 // reachable from lib/fit-app.js; lib/i18n-editor-*.js and lib/i18n-fit-*.js together):
@@ -140,6 +141,7 @@ async function family(ctx, name, { htmlFiles, jsFiles, dictPrefix, basePrefix = 
 
 export async function level1k(ctx) {
   await family(ctx, "landing", { htmlFiles: ["index.html"], jsFiles: [], dictPrefix: "i18n-landing" });
+  await family(ctx, "recipes", { htmlFiles: ["recipes.html"], jsFiles: [], dictPrefix: "i18n-recipes" });
   const { COLORS } = await import("./lib/np3.js");
   const colorNames = COLORS.map((c) => c[0].toUpperCase() + c.slice(1));   // blending.js cap()
   await family(ctx, "editor", {
