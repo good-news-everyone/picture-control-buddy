@@ -50,17 +50,37 @@ Fitting a profile to JPEG targets and editing an NP3 on a RAW are **different fl
 
 ## Profile editor (`picture-control-editor.html` / `-mobile.html`)
 
-- The editor of [ui-manual-mvp.md](ui-manual-mvp.md) (+ UI-2): open one RAW (picker or drop), all NP3 tools, strength, before/after, undo, NP3 import / export / share link (no strength set, ui.md decision #10). Reset goes to the **neutral defaults** (the standalone semantics of [ui.md](ui.md) decision #2, now living on this page only).
+- The editor of [ui-manual-mvp.md](ui-manual-mvp.md) (+ UI-2): desktop — up to six RAWs in the photo strip (see "Photo strip"), mobile — one RAW (picker or drop), all NP3 tools, strength, before/after, undo, NP3 import / export / share link (no strength set, ui.md decision #10). Reset goes to the **neutral defaults** (the standalone semantics of [ui.md](ui.md) decision #2, now living on this page only).
 - **No pairs, no JPEG targets, no fit, no report, no versions.** The page has no Start screen: it opens straight into the editor with the empty state ("Open a RAW to see the profile"); an NP3 can be imported and edited before any RAW is opened, as today.
 - A dropped JPEG gets the status "JPEG targets are used by the fitting wizard" with a link to `picture-control-jpg-fit.html`.
 - The mobile page is the M0–M3 implementation of [ui-mobile-plan.md](ui-mobile-plan.md) (branch `mobile`, `_local/_cloud_transfer/mobile.bundle`) **without its Start screen**: the "Start screen on mobile" section of ui-mobile.md and the Start parts of level 9b are dropped.
 
 - **Columns** (desktop): 260 px left (`#files`), the viewer, 380 px right (`#panel`) — the wizard's
   widths (decided 2026-11-24; the right panel was 330 px).
-- **Left column** (desktop, decided 2026-11-24): the project name, the title, Files (drop zone,
-  frame info), the status; at the bottom the known limitations, the file buttons (Import /
+- **Left column** (desktop, decided 2026-11-24; the drop zone left it for the photo strip on 2026-11-30): the project
+  name, the title, Files (the frame info of the shown photo), the status; at the bottom the known limitations, the file buttons (Import /
   Export NP3, Copy link) and the icon row (i) / GitHub / language. The hotkeys sit behind (i), as
   in the wizard.
+
+### Photo strip
+
+Decided 2026-11-30 (desktop page only; the mobile page keeps one RAW and its "+" button). Modelled on the wizard's pair
+strip (Compare screen): a row over the viewer (`#strip` in `#center`, `lib/photo-strip.js`) of up to **six** RAWs.
+
+- **Tiles:** a quick RAW thumbnail (`lib/raw-thumb.js`, shared with the wizard; long side 72 px), the shown photo with
+  the accent border, "decoding…" on a photo waiting for or in the decoder, "RAW error" on one that failed (it stays
+  until removed), × removes a photo. At the end the "+" tile with the count ("2/6") opens the picker (multiple files);
+  disabled at six. Tiles are buttons (Tab, Enter / Space).
+- **Adding:** the picker, the empty-state button in the viewer ("Drop up to 6 NEF or DNG files / or click to choose",
+  hidden once there is a photo), or a drop anywhere on the page (the strip and the button light up while dragging). The
+  RAWs of one drop are added together and decoded one by one (one loader, tag "photo"); the first of the batch is shown
+  as soon as it is decoded (the last dropped RAW wins, as before). Beyond six: "Up to 6 photos: N not added"; a file
+  already in the strip (same name, size and date) is skipped ("Already in the strip: …").
+- **One profile for every photo:** a switch keeps the profile, the strength and the edit history (Ctrl+Z works across
+  photos); a decoded frame is kept with its photo (~20 MB at 1600 px), so a switch does not decode again. The 100% zoom
+  re-reads the File of the shown photo.
+- **Removing** the shown photo shows the next decoded one (else the previous); the last one returns to the empty state
+  (no frame, the profile kept, "Open a RAW to see the profile").
 
 ### Starting point
 

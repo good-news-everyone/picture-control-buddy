@@ -1,6 +1,7 @@
 // The profile editor (spec/ui-pages.md): the entry of picture-control-editor.html and
-// picture-control-editor-mobile.html. One RAW at a time (picker, drop zone or a drop anywhere
-// on the page), all NP3 tools on the editor core (lib/editor-core.js), NP3 import / export /
+// picture-control-editor-mobile.html. Desktop: up to six RAWs in the photo strip above the viewer
+// (lib/photo-strip.js; the + tile, the empty-state button or a drop anywhere on the page), one
+// shown at a time under one profile; mobile: one RAW at a time. All NP3 tools on the editor core (lib/editor-core.js), NP3 import / export /
 // share link, resets to the neutral defaults (spec/ui.md decision #2, the standalone
 // semantics) or to the chosen starting point (a Fuji recipe, lib/start-point.js). No pairs,
 // JPEG targets, fit, report or versions — those live in the fitting wizard
@@ -15,6 +16,7 @@ import DICT_FR from "./i18n-editor-fr.js";
 import { createEditorCore, $ } from "./editor-core.js";
 import { createEditorZoom } from "./editor-zoom.js";
 import { loadRecipes, mountStartPoint } from "./start-point.js";
+import { createPhotoStrip, isRawFile } from "./photo-strip.js";
 
 // The editor pages are translated (EN / RU / DE / FR, the landing's languages): the language is
 // picked before the core builds the panel, so every widget is created in it. A switch made later
@@ -32,44 +34,52 @@ const { state, setStatus, renderer, loader, panel, hist, curveEditor, blendingVi
         beforeAfter, transfer, renderCurrent, getBaseline, setBaseline } = core;
 
 // ---------- 100% zoom (desktop page only: spec/ui-zoom-plan.md "Profile editor") ----------
-// The loader transfers the RAW bytes to its worker, so the zoom's hold re-reads the File: kept by loader
-// generation (the frame event carries the generation). The mobile page has no zoom markup and no hooks.
-const rawFiles = new Map();
-const zoom = core.isMobile ? null : createEditorZoom({ core, hooks, getFile: (gen) => rawFiles.get(gen) ?? null });
+// The loader transfers the RAW bytes to its worker, so the zoom's hold re-reads the File of the shown
+// photo: the strip maps a loader generation to it (the frame event carries the generation). The mobile
+// page has no zoom markup and no hooks.
+let strip = null;
+const zoom = core.isMobile ? null : createEditorZoom({ core, hooks, getFile: (gen) => strip?.fileOf(gen) ?? null });
 
-// ---------- opening a RAW: the picker, the drop zone, a drop anywhere on the page ----------
-// A new RAW replaces the frame; the profile and the strength are kept.
+// ---------- the photo strip (desktop: spec/ui-pages.md "Photo strip") ----------
+// Up to six RAWs, one shown at a time; the profile, the strength and the history are shared.
+strip = core.isMobile ? null : createPhotoStrip({ core, hooks, zoom });
+
+// ---------- opening RAWs: the picker, the empty-state button, a drop anywhere on the page ----------
+// Desktop: the RAWs join the strip (the first new one is shown when decoded). Mobile: a new RAW
+// replaces the frame; the profile and the strength are kept.
 function openRaw(file) {
-  const p = loader.open(file);
-  if (zoom) {
-    rawFiles.set(loader.generation, file);          // open() bumps the generation synchronously
-    for (const g of [...rawFiles.keys()]) if (g < loader.generation - 4) rawFiles.delete(g);
-    zoom.decodeStarted(p);                          // the zoom's decoder jobs wait for this decode (D4)
-  }
-  return p;
+  return strip ? strip.add([file]) : loader.open(file);
+}
+function openRaws(files) {
+  if (!files.length) return;
+  if (strip) strip.add(files);
+  else for (const f of files) openRaw(f);   // mobile: one at a time, the last one wins
 }
 
-const drop = $("drop");
-if (drop) drop.onclick = () => $("file").click();
-$("file")?.addEventListener("change", (ev) => { const f = ev.target.files[0]; ev.target.value = ""; if (f) openRaw(f); });
+$("empty-drop")?.addEventListener("click", () => $("file").click());
+$("file")?.addEventListener("change", (ev) => { const fs = [...ev.target.files]; ev.target.value = ""; openRaws(fs); });
+const dropTargets = [$("strip"), $("empty-drop")].filter(Boolean);
 for (const ev2 of ["dragenter", "dragover"]) document.addEventListener(ev2, (e) => {
   e.preventDefault();
-  drop?.classList.add("over");
+  for (const d of dropTargets) d.classList.add("over");
 });
 for (const ev2 of ["dragleave", "drop"]) document.addEventListener(ev2, (e) => {
   e.preventDefault();
-  drop?.classList.remove("over");
+  if (e.type === "dragleave" && e.relatedTarget) return;   // still inside the page
+  for (const d of dropTargets) d.classList.remove("over");
 });
-// Routing by extension: an NP3 is imported, a RAW opened; a JPEG target belongs to the
-// fitting wizard (spec/ui-pages.md) — a hint, no decode.
+// Routing by extension: an NP3 is imported, the RAWs of one drop are opened together; a JPEG
+// target belongs to the fitting wizard (spec/ui-pages.md) — a hint, no decode.
 document.addEventListener("drop", (e) => {
-  for (const f of [...(e.dataTransfer?.files || [])]) routeFile(f);
+  const files = [...(e.dataTransfer?.files || [])];
+  for (const f of files) if (!isRawFile(f)) routeFile(f);
+  openRaws(files.filter(isRawFile));
 });
 
 function routeFile(f) {
   const ext = (f.name.split(".").pop() || "").toLowerCase();
   if (ext === "np3") transfer.importFile(f);
-  else if (ext === "nef" || ext === "dng") openRaw(f);
+  else if (ext === "nef" || ext === "dng") openRaws([f]);
   else if (ext === "jpg" || ext === "jpeg") {
     setStatus(t("{name}: JPEG targets are used by the fitting wizard (picture-control-jpg-fit.html)", { name: f.name }), "error");
   } else {
@@ -101,7 +111,7 @@ transfer.importFromUrl(); // the ?np3= share parameter, if any
 // `onStatus` are the core's hooks (mobile.js registers its shell and its toast listener).
 window.__np3app = { state, panel, renderer, loader, renderCurrent, curveEditor, blendingView,
                     gradingView, transfer, beforeAfter, hist, getBaseline, setBaseline, routeFile,
-                    openRaw, shell: core.shell, zoom, startPoint };
+                    openRaw, openRaws, shell: core.shell, zoom, startPoint, strip };
 Object.defineProperties(window.__np3app, {
   mobile: { get: () => core.mobile, set: (m) => { core.mobile = m; }, enumerable: true },
   onStatus: { get: () => core.onStatus, set: (fn) => { core.onStatus = fn; }, enumerable: true },

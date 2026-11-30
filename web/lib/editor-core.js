@@ -292,14 +292,18 @@ export async function createEditorCore({ extraState = {}, statusIds = [], hooks 
 
   // Applies a ready frame to the editor (the loader's editor path and the wizard entering the
   // editor from a pair share it — the frame is already decoded, develop is not called).
-  function applyEditorFrame(st) {
+  // keepHistory: the profile editor's photo strip (lib/photo-strip.js) — one profile for every
+  // photo, so a photo switch keeps the edit history; otherwise a new frame restarts it.
+  function applyEditorFrame(st, { keepHistory = false } = {}) {
     state.generation = st.gen ?? state.generation;
     state.raw = { bytes: null, image: st.image, info: st.info, name: st.name };
     pendingFrame = st.image;
     renderer.setFrame(null);                 // the frame is from the Worker (or a pair), develop is not called
     hooks.onFrame?.(st);                     // the desktop editor's zoom: a new frame ends the old view and its hold
-    hist.clear();                            // changing RAW resets the edit history
-    hist.push();                             // base snapshot: the current profile on the new frame
+    if (!keepHistory) {
+      hist.clear();                          // changing RAW resets the edit history
+      hist.push();                           // base snapshot: the current profile on the new frame
+    }
     curveEditor.sync();                      // the backdrop histogram moves to the new frame
     renderCurrent();
     const i = st.info;
@@ -317,6 +321,20 @@ export async function createEditorCore({ extraState = {}, statusIds = [], hooks 
     }
     beforeAfter.update();        // before/after is available only after a successful development
     setStatus(t("Ready"));
+  }
+
+  /** Back to the empty state (the photo strip removed its last photo): no frame, the profile stays. */
+  function clearFrame() {
+    state.raw = null;
+    pendingFrame = null;
+    view.hidden = true;
+    hooks.onFrame?.(null);
+    curveEditor.sync();
+    const info = $("info");
+    if (info) info.innerHTML = "<dt>—</dt><dd></dd>";
+    const warn = $("warn");
+    if (warn) warn.hidden = true;
+    beforeAfter.update();
   }
 
   const loader = createRawLoader({ worker: "lib/raw-worker.js", onUpdate: (st) => {
@@ -349,7 +367,7 @@ export async function createEditorCore({ extraState = {}, statusIds = [], hooks 
 
   return { state, setStatus, renderer, loader, panel, hist, curveEditor, blendingView,
            gradingView, beforeAfter, transfer, renderCurrent, scheduleRender, getBaseline,
-           setBaseline, applyEditorFrame, setFrameImage, requestLut, NEUTRAL, shell, isMobile,
+           setBaseline, applyEditorFrame, clearFrame, setFrameImage, requestLut, NEUTRAL, shell, isMobile,
            get lutDead() { return lutDead; },
            get mobile() { return mobile; }, set mobile(m) { mobile = m; },
            get onStatus() { return onStatus; }, set onStatus(fn) { onStatus = fn; } };

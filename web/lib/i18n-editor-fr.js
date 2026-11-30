@@ -41,7 +41,6 @@ export default {
   "Details": "Détails",
   "Done": "OK",
   "Double-tap a slider — reset to default": "Double appui sur un curseur — valeur par défaut",
-  "Drop a NEF or DNG": "Déposez un NEF ou un DNG",
   "Export NP3": "Exporter le NP3",
   "Export failed: {error}": "Échec de l’export : {error}",
   "Exported: {name}": "Exporté : {name}",
@@ -137,4 +136,14 @@ export default {
   "Fuji X100V recipes": "Recettes Fuji X100V",
   "Starting point: {name}": "Point de départ : {name}",
   "All settings return to the {name} recipe. The name is kept. You can undo it.": "Tous les réglages reviennent à la recette {name}. Le nom est conservé. Vous pouvez annuler.",
+  // the photo strip (lib/photo-strip.js)
+  "Photos": "Photos",
+  "Remove the photo": "Retirer la photo",
+  "Drop up to {n} NEF or DNG files": "Déposez jusqu’à {n} fichiers NEF ou DNG",
+  "Add RAW files (up to {n}) or drop them anywhere on the page": "Ajouter des RAW (jusqu’à {n}) ou les déposer n’importe où sur la page",
+  "Up to {n} photos: {count} not added": "{n} photos au maximum : {count} non ajoutée(s)",
+  "Up to {n} photos: remove one to add another": "{n} photos au maximum : retirez-en une pour en ajouter une autre",
+  "decoding…": "décodage…",
+  "RAW error": "Erreur RAW",
+  "Already in the strip: {name}": "Déjà dans le bandeau : {name}",
 };
