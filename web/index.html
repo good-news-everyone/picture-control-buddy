@@ -244,7 +244,8 @@ section.block { padding: 56px 0; border-top: 1px solid var(--line); }
 .looks-acts .btn { background: var(--accent); color: var(--accent-ink); }
 .looks-acts .btn svg { width: 18px; height: 18px; }
 .looks-tip { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 18px; }
-.looks-tip .chip { padding: 5px 12px; border-radius: 999px; background: var(--soft); color: var(--ink); font: 650 14.5px var(--body); }
+.looks-tip .tip-row { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 15px; }
+.looks-tip .chip { flex: none; min-width: 44px; padding: 2px 8px; border-radius: 999px; text-align: center; background: var(--soft); color: var(--ink); font: 700 12.5px var(--body); letter-spacing: .02em; }
 .looks-acts .more { color: var(--accent-text); font-weight: 600; text-decoration: none; }
 .looks-acts .more:hover { text-decoration: underline; text-underline-offset: 3px; }
 
@@ -508,7 +509,7 @@ section.block { padding: 56px 0; border-top: 1px solid var(--line); }
       </a>
       <a class="more" id="to-recipes-page" href="recipes.html"><span data-i18n="Compare with the real Fuji">Compare with the real Fuji</span> →</a>
     </div>
-    <p class="looks-tip"><span class="chip" data-i18n="Exposure compensation +0.3 EV">Exposure compensation +0.3 EV</span><span class="chip" data-i18n="Active D-Lighting: Low to High">Active D-Lighting: Low to High</span></p>
+    <p class="looks-tip"><span class="tip-row"><b class="chip">EV</b><span data-i18n="Exposure compensation +0.3 EV">Exposure compensation +0.3 EV</span></span><span class="tip-row"><b class="chip">ADL</b><span data-i18n="Active D-Lighting: Low to High">Active D-Lighting: Low to High</span></span></p>
   </section>
 
   <section class="block" id="camera">
