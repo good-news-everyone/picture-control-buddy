@@ -145,7 +145,7 @@ Strength is a multiplier on top of the base profile, not a change of the panel v
 
 - **Ctrl+Z** reverts the last finished action with sliders, wheels, the curve and strength. A state snapshot (`control` + `strength`) is taken on every finished action: a slider `change`, a curve point/wheel release, the Reset button.
 - Up to **20 last states** are kept in the tab's sessionStorage (key `np3hist`) — the history survives a page reload within the tab.
-- **Changing the RAW or importing an NP3 resets the history** (the new base snapshot is the current profile).
+- **Changing the RAW or importing an NP3 resets the history** (the new base snapshot is the current profile). Since 2026-11-30 the desktop profile editor keeps the history across the photos of its photo strip (one profile for every photo, [ui-pages.md](ui-pages.md) "Photo strip"); the mobile page and the wizard still reset it on a RAW change.
 - Redo (Ctrl+Shift+Z or Ctrl+Y; superseded the original "no redo" rule in stage 6 of [ui-plan.md](ui-plan.md)) re-applies undone steps; a new action still cuts off the undone steps. Ctrl+Z in the name text field is the native input undo, the profile history is not touched.
 
 ## Preview

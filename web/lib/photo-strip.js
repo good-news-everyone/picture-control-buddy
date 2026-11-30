@@ -1,0 +1,199 @@
+// The photo strip of the desktop profile editor (spec/ui-pages.md "Photo strip"), modelled on the
+// wizard's pair strip (lib/compare-view.js): a row of up to MAX_PHOTOS RAW thumbnails above the
+// viewer. A click shows a photo, × removes it, the "+ RAW" tile opens the picker; RAWs dropped
+// anywhere on the page land here (lib/editor-app.js routes them). One profile for every photo: a
+// switch keeps the profile, the strength and the edit history (applyEditorFrame keepHistory).
+//
+// Decoding: one RAW at a time through the core's loader (an open() makes the previous one stale,
+// so the queue never overlaps), tagged "photo" so the core leaves the frames to this module
+// (hooks.onLoaderUpdate). A decoded frame is kept with its photo ({w, h, rgb}, ~20 MB at 1600 px):
+// a switch re-applies it without decoding. The first photo of every added batch is shown as soon
+// as it is decoded (the last dropped RAW wins, as before); a RAW that fails stays as an error
+// tile and leaves the shown frame alone. The 100% zoom re-reads the File of the shown photo:
+// fileOf(gen) maps a loader generation to it.
+import { t } from "./i18n.js";
+import { rawThumb } from "./raw-thumb.js";
+import { rawErrorText } from "./editor-core.js";
+
+export const MAX_PHOTOS = 6;
+export const isRawFile = (f) => /\.(nef|dng)$/i.test(f.name);
+
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+
+/** core: the editor core API; hooks: its hooks object; zoom: the desktop zoom (or null). */
+export function createPhotoStrip({ core, hooks, zoom = null }) {
+  const { loader, setStatus, applyEditorFrame, clearFrame } = core;
+  const stripEl = document.getElementById("strip");
+  if (!stripEl) return null;
+  const picker = document.getElementById("file");
+  const empty = document.getElementById("empty-drop");
+  // { id, file, name, gen, status: "queued" | "decoding" | "ready" | "error", st, error }
+  const photos = [];
+  let seq = 0;
+  let selectedId = null;      // the shown photo
+  let wantId = null;          // the photo to show once it is decoded (a new batch, a click on a pending tile)
+  let queue = Promise.resolve();
+
+  // ---------- adding ----------
+  /** Adds RAW files (others are ignored) up to MAX_PHOTOS; returns the decode queue's promise. */
+  function add(files) {
+    // a file already in the strip (same name, size and date) is not added twice
+    const key = (f) => `${f.name}|${f.size}|${f.lastModified}`;
+    const have = new Set(photos.map((p) => key(p.file)));
+    const raws = [...files].filter(isRawFile);
+    const dups = raws.filter((f) => have.has(key(f)));
+    const fresh = raws.filter((f) => !have.has(key(f)));
+    const take = fresh.slice(0, Math.max(0, MAX_PHOTOS - photos.length));
+    const skipped = fresh.length - take.length;
+    // the note goes after the decodes, or their "unpacking…" lines would hide it at once
+    const note = skipped ? t("Up to {n} photos: {count} not added", { n: MAX_PHOTOS, count: skipped })
+               : dups.length ? t("Already in the strip: {name}", { name: dups.map((f) => f.name).join(", ") }) : null;
+    if (!take.length) { if (note) setStatus(note, "error"); return queue; }
+    const added = take.map((file) => ({ id: ++seq, file, name: file.name, gen: null, status: "queued", st: null, error: null }));
+    photos.push(...added);
+    wantId = added[0].id;
+    for (const p of added) queue = queue.then(() => decode(p));
+    if (note) queue = queue.then(() => setStatus(note, "error"));
+    render();
+    return queue;
+  }
+
+  async function decode(p) {
+    if (!photos.includes(p)) return;          // removed while queued
+    p.status = "decoding";
+    const done = loader.open(p.file, { tag: "photo" });
+    p.gen = loader.generation;                // open() bumps the generation synchronously
+    zoom?.decodeStarted(done);                // the zoom's decoder jobs wait for this decode
+    render();
+    await done;
+  }
+
+  hooks.onLoaderUpdate = (st) => {
+    if (st.tag !== "photo") return false;
+    if (st.type === "busy") { setStatus(t("unpacking {name}…", { name: st.name }), "progress"); return true; }
+    const p = photos.find((x) => x.gen === st.gen);
+    if (!p) return true;                      // removed while decoding
+    if (st.type === "error") {
+      p.status = "error";
+      p.error = `${rawErrorText(st.code)}${st.detail ? " — " + st.detail : ""}`;
+      if (wantId === p.id) wantId = null;
+      setStatus(`${st.name}: ${p.error}`, "error");
+      render();
+    } else if (st.type === "ready") {
+      p.status = "ready";
+      p.st = st;
+      if (wantId === p.id || selectedId === null) { wantId = null; show(p); }
+      else { setStatus(t("Ready")); render(); }
+    }
+    return true;
+  };
+
+  // ---------- showing, removing ----------
+  function show(p) {
+    selectedId = p.id;
+    applyEditorFrame(p.st, { keepHistory: true });
+    render();
+  }
+
+  function select(p) {
+    if (p.status === "ready") { if (p.id !== selectedId) show(p); }
+    else if (p.status !== "error") { wantId = p.id; render(); }
+  }
+
+  function remove(p) {
+    const i = photos.indexOf(p);
+    if (i < 0) return;
+    photos.splice(i, 1);
+    if (wantId === p.id) wantId = null;
+    if (selectedId === p.id) {
+      selectedId = null;
+      // the neighbour takes its place: the next decoded photo, else the previous one
+      const next = [...photos.slice(i), ...photos.slice(0, i).reverse()].find((x) => x.status === "ready");
+      if (next) { show(next); return; }
+      clearFrame();
+      setStatus(t("Open a RAW to see the profile"));
+    }
+    render();
+  }
+
+  // ---------- the tiles ----------
+  function tile(p) {
+    const box = el("div", "ph-th");
+    box.dataset.photoId = String(p.id);
+    box.dataset.state = p.status;
+    if (p.status !== "ready") box.classList.add("inactive");
+    if (p.status === "error") box.classList.add("bad");
+    if (p.id === selectedId) box.classList.add("selected");
+    if (p.id === wantId) box.classList.add("wanted");
+    if (p.st) {
+      const src = rawThumb(p.st.image);
+      const c = document.createElement("canvas");
+      c.width = src.width; c.height = src.height;
+      c.getContext("2d").drawImage(src, 0, 0);
+      box.append(c);
+    } else {
+      box.append(el("div", "ph-th-empty"));
+    }
+    const caption = p.status === "error" ? t("RAW error") : p.status === "ready" ? null : t("decoding…");
+    if (caption) box.append(el("span", `ph-th-badge${p.status === "error" ? " bad" : ""}`, caption));
+    box.title = [p.name, p.error].filter(Boolean).join(" — ");
+    const rm = el("button", "ph-th-x", "×");
+    rm.type = "button";
+    rm.title = t("Remove the photo");
+    rm.setAttribute("aria-label", `${t("Remove the photo")}: ${p.name}`);
+    rm.addEventListener("click", (e) => { e.stopPropagation(); remove(p); });
+    box.append(rm);
+    if (p.status !== "error") {
+      box.tabIndex = 0;
+      box.setAttribute("role", "button");
+      box.setAttribute("aria-label", `${p.name}${caption ? " — " + caption : ""}`);
+      if (p.id === selectedId) box.setAttribute("aria-pressed", "true");
+      box.addEventListener("keydown", (e) => {
+        if (e.target !== box || (e.key !== "Enter" && e.key !== " ")) return;
+        e.preventDefault();
+        select(p);
+      });
+    }
+    box.addEventListener("click", () => select(p));
+    return box;
+  }
+
+  // the add tile at the end of the strip: a click opens the RAW picker; disabled when full
+  function addTile() {
+    const b = el("button", "ph-add");
+    b.type = "button";
+    b.id = "strip-add";
+    const full = photos.length >= MAX_PHOTOS;
+    b.disabled = full;
+    b.title = full ? t("Up to {n} photos: remove one to add another", { n: MAX_PHOTOS })
+                   : t("Add RAW files (up to {n}) or drop them anywhere on the page", { n: MAX_PHOTOS });
+    b.append(el("span", "ph-add-plus", "+"), el("span", "ph-add-text", `${photos.length}/${MAX_PHOTOS}`));
+    b.addEventListener("click", () => picker?.click());
+    return b;
+  }
+
+  function render() {
+    // a focused tile keeps the keyboard focus across the rebuild
+    const focused = stripEl.contains(document.activeElement) ? document.activeElement.dataset?.photoId : null;
+    stripEl.replaceChildren(...photos.map(tile), addTile());
+    if (focused) stripEl.querySelector(`.ph-th[data-photo-id="${focused}"]`)?.focus();
+    if (empty) empty.hidden = photos.length > 0;
+  }
+  render();
+
+  return {
+    add, remove: (id) => { const p = photos.find((x) => x.id === id); if (p) remove(p); },
+    select: (id) => { const p = photos.find((x) => x.id === id); if (p) select(p); },
+    fileOf: (gen) => photos.find((x) => x.gen === gen)?.file ?? null,
+    /** For the tests: the photos as plain records and the decode queue. */
+    get photos() { return photos.map(({ id, name, status, gen }) => ({ id, name, status, gen, selected: id === selectedId })); },
+    get idle() { return queue; },
+    get selectedId() { return selectedId; },
+    el: stripEl,
+  };
+}
