@@ -187,7 +187,10 @@ export function createPanel(roots, { state, onChange: onChangeOuter, onNameValid
     // no render needed: the name does not affect pixels (plan §5, P1 — no extra renders)
   });
   syncs.push(syncName);
-  // UI-2: no separate "NP3 NAME" label at the field — the name is the first field of the group
+  // UI-2: no separate "NP3 NAME" label at the field — the name is the first field of the group.
+  // Above it the profile editor puts its starting point (lib/start-point.js fills #start-slot;
+  // the wizard leaves the slot empty).
+  gStrength.append(h("div", { id: "start-slot" }));
   gStrength.append(h("div", { "data-group": "name" }, nameInput, nameErr));
 
   // --- strength ---
@@ -277,12 +280,15 @@ export function createPanel(roots, { state, onChange: onChangeOuter, onNameValid
   // ---------- Reset (the very bottom of the panel) ----------
   // Fitting flow (stage 6): every profile field returns to the selected fit version; the
   // strength (a session setting shared with Compare, not a field of the version) is kept.
+  // Profile editor with a Fuji recipe as the starting point (spec/ui-pages.md "Starting point"):
+  // every field returns to the recipe, strength 100%.
   // Standalone editing: neutral — the np3.Control default values, as in a new profile,
   // strength 100% (the manual-MVP behavior).
   // The name and comment are not edited by sliders and are not subject to reset.
   function resetAll() {
     const b = getBaseline();
     if (b.fitted) { resetKeys(state.control, b.control, ALL_KEYS); return; }
+    if (b.recipe) { resetKeys(state.control, b.control, ALL_KEYS); state.strength = 100; return; }
     const fresh = newProfile();
     for (const c of COLORS) fresh.blender[c] = [0, 0, 0];
     for (const z of ZONES) fresh.grade[z] = [0, 0, 0];

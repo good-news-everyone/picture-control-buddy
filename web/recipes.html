@@ -96,6 +96,9 @@ html.i18n-pending body { visibility: hidden; }
 /* ---------- intro ---------- */
 h1 { font-size: clamp(32px, 4.3vw, 54px); line-height: 1.05; font-weight: 800; margin-top: 22px; }
 .lede { font-size: 19px; color: var(--muted); max-width: 60ch; margin-top: 16px; }
+.tip { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 14px; }
+.tip .tip-row { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 16px; }
+.tip .chip { flex: none; min-width: 44px; padding: 2px 8px; border-radius: 999px; text-align: center; background: var(--accent); color: var(--accent-ink); font: 700 12.5px var(--body); letter-spacing: .02em; }
 .intro-row { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; margin-top: 24px; }
 .note { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; color: var(--muted); }
 .note::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
@@ -204,6 +207,7 @@ footer p + p { margin-top: 6px; }
   <main>
     <h1 data-i18n="Eight Fuji recipes for your Nikon.">Eight Fuji recipes for your Nikon.</h1>
     <p class="lede" data-i18n="Picture Controls for the Nikon Zf that I fitted to the Fujifilm X100V film simulations. Pick a recipe, compare it with the real Fuji recipe on the same scenes, or download all the .NP3 files at once.">Picture Controls for the Nikon Zf that I fitted to the Fujifilm X100V film simulations. Pick a recipe, compare it with the real Fuji recipe on the same scenes, or download all the .NP3 files at once.</p>
+    <p class="tip"><span class="tip-row"><b class="chip">EV</b><span data-i18n="Exposure compensation +0.3 EV">Exposure compensation +0.3 EV</span></span><span class="tip-row"><b class="chip">ADL</b><span data-i18n="Active D-Lighting: Low to High">Active D-Lighting: Low to High</span></span></p>
     <div class="intro-row">
       <a class="btn btn-primary" id="dl-all" href="recipes/fuji-recipes-nikon-zf.zip" download>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
@@ -262,7 +266,7 @@ footer p + p { margin-top: 6px; }
     <details>
       <summary data-i18n="How they were made and how to install them on a Nikon">How they were made and how to install them on a Nikon</summary>
       <p data-i18n="Reference: Fujifilm X100V, rendered in X RAW Studio. Fuji settings: DR100, Color +2, Highlight −1, Shadow −1, Color Chrome Effect Strong, Color Chrome FX Blue Weak, Sharpness −2, NR −4, white balance as shot.">Reference: Fujifilm X100V, rendered in X RAW Studio. Fuji settings: DR100, Color +2, Highlight −1, Shadow −1, Color Chrome Effect Strong, Color Chrome FX Blue Weak, Sharpness −2, NR −4, white balance as shot.</p>
-      <p data-i18n="I fitted and checked the profiles on a Nikon Zf with Active D-Lighting off, so shoot with it off too. Other EXPEED 7 cameras should be close, but I have not checked them.">I fitted and checked the profiles on a Nikon Zf with Active D-Lighting off, so shoot with it off too. Other EXPEED 7 cameras should be close, but I have not checked them.</p>
+      <p data-i18n="I fitted and checked the profiles on a Nikon Zf, on test shots with Active D-Lighting off. At the same exposure a Fuji JPEG is about 0.6 EV darker in the midtones than Nikon Neutral, and the profiles repeat that: +0.3 EV brings the usual brightness back, Active D-Lighting lifts the shadows and keeps the highlights (the shadows come out a little lighter and softer than on the Fuji). Other EXPEED 7 cameras should be close, but I have not checked them.">I fitted and checked the profiles on a Nikon Zf, on test shots with Active D-Lighting off. At the same exposure a Fuji JPEG is about 0.6 EV darker in the midtones than Nikon Neutral, and the profiles repeat that: +0.3 EV brings the usual brightness back, Active D-Lighting lifts the shadows and keeps the highlights (the shadows come out a little lighter and softer than on the Fuji). Other EXPEED 7 cameras should be close, but I have not checked them.</p>
       <p data-i18n="Install: copy the NIKON folder from the archive to the root of a card formatted in the camera, then Manage Picture Control → Load/save → Copy to camera. If the camera does not list the files, rename them PICCON01.NP3 … PICCON08.NP3.">Install: copy the NIKON folder from the archive to the root of a card formatted in the camera, then Manage Picture Control → Load/save → Copy to camera. If the camera does not list the files, rename them PICCON01.NP3 … PICCON08.NP3.</p>
     </details>
   </main>

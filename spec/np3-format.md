@@ -68,7 +68,11 @@ File `NKSC_PARAM/<name>.NEF.nksc`, next to the NEF.
 - Edits live in `nine:NineEdits` as escaped XML, not base64.
 - Inside there is a list of `<filter id="...">`.
 - `nikon::PictureControl`: the profile name sits in base64 blocks inside the filter.
-- `ApplyActiveDLightingFilter` and `ActiveDLightingFilter`: with `true` and `1` ADL is turned off manually. On a shot made without ADL they are `false` and `0`.
+- `ApplyActiveDLightingFilter` and `ActiveDLightingFilter`: the ADL that NX applies. Values (read from sidecars NX wrote after
+  setting each level by hand, 2026-11-30): 0 as shot, 1 Off, 2 Low, 3 Normal, 4 High, 7 Extra high. Older sidecars of shots
+  without ADL may hold `false` and `0`.
+- `nikon::ApplicationData` keeps the menu state next to it: `app:CNkvEditActiveDLighting:State` 2 / `Type` 0 for as shot,
+  State 1 / Type = the value otherwise. `sweep.adl_set` writes both, as NX does.
 - The sidecar stores only the last assignment. If one NEF was rendered with different profiles, the past ones cannot be checked.
 - The file size reveals the curve: 70633 bytes on the chart with a curve, 68941 without it.
 

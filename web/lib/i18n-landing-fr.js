@@ -125,4 +125,6 @@ export default {
   "{recipe} on the Nikon Zf": "{recipe} sur le Nikon Zf",
   "The author": "L’auteur",
   "Download .NP3": "Télécharger le .NP3",
+  "Exposure compensation +0.3 EV": "Correction d’exposition +0,3 EV",
+  "Active D-Lighting: Low to High": "Active D-Lighting : de Low à High",
 };

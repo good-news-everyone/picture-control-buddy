@@ -50,17 +50,97 @@ Fitting a profile to JPEG targets and editing an NP3 on a RAW are **different fl
 
 ## Profile editor (`picture-control-editor.html` / `-mobile.html`)
 
-- The editor of [ui-manual-mvp.md](ui-manual-mvp.md) (+ UI-2): open one RAW (picker or drop), all NP3 tools, strength, before/after, undo, NP3 import / export / share link (no strength set, ui.md decision #10). Reset goes to the **neutral defaults** (the standalone semantics of [ui.md](ui.md) decision #2, now living on this page only).
+- The editor of [ui-manual-mvp.md](ui-manual-mvp.md) (+ UI-2): desktop — up to six RAWs in the photo strip (see "Photo strip"), mobile — one RAW (picker or drop), all NP3 tools, strength, before/after, undo, NP3 import / export / share link (no strength set, ui.md decision #10). Reset goes to the **neutral defaults** (the standalone semantics of [ui.md](ui.md) decision #2, now living on this page only).
 - **No pairs, no JPEG targets, no fit, no report, no versions.** The page has no Start screen: it opens straight into the editor with the empty state ("Open a RAW to see the profile"); an NP3 can be imported and edited before any RAW is opened, as today.
 - A dropped JPEG gets the status "JPEG targets are used by the fitting wizard" with a link to `picture-control-jpg-fit.html`.
 - The mobile page is the M0–M3 implementation of [ui-mobile-plan.md](ui-mobile-plan.md) (branch `mobile`, `_local/_cloud_transfer/mobile.bundle`) **without its Start screen**: the "Start screen on mobile" section of ui-mobile.md and the Start parts of level 9b are dropped.
 
 - **Columns** (desktop): 260 px left (`#files`), the viewer, 380 px right (`#panel`) — the wizard's
   widths (decided 2026-11-24; the right panel was 330 px).
-- **Left column** (desktop, decided 2026-11-24): the project name, the title, Files (drop zone,
-  frame info), the status; at the bottom the known limitations, the file buttons (Import /
+- **Left column** (desktop, decided 2026-11-24; the drop zone left it for the photo strip on 2026-11-30): the project
+  name, the title, Files (the frame info of the shown photo), the status; at the bottom the known limitations, the file buttons (Import /
   Export NP3, Copy link) and the icon row (i) / GitHub / language. The hotkeys sit behind (i), as
   in the wizard.
+
+### Photo strip
+
+Decided 2026-11-30 (desktop page only; the mobile page keeps one RAW and its "+" button). Modelled on the wizard's pair
+strip (Compare screen): a dark film strip along the bottom of the viewer (`#strip` in `#center`, `lib/photo-strip.js`;
+background `--strip`, darker than the side panels, moved down 2026-11-30 as in photo editors) of up to **six** RAWs.
+
+- **Tiles:** a quick RAW thumbnail (`lib/raw-thumb.js`, shared with the wizard; long side 72 px), the shown photo with
+  the accent border, "decoding…" on a photo waiting for or in the decoder, "RAW error" on one that failed (it stays
+  until removed), × removes a photo. At the end the "+" tile with the count ("2/6") opens the picker (multiple files);
+  disabled at six. Tiles are buttons (Tab, Enter / Space).
+- **Adding:** the picker, the empty-state button in the viewer ("Drop up to 6 NEF or DNG files / or click to choose",
+  hidden once there is a photo), or a drop anywhere on the page (the strip and the button light up while dragging). The
+  RAWs of one drop are added together and decoded one by one (one loader, tag "photo"); the first of the batch is shown
+  as soon as it is decoded (the last dropped RAW wins, as before). Beyond six: "Up to 6 photos: N not added"; a file
+  already in the strip (same name, size and date) is skipped ("Already in the strip: …").
+- **One profile for every photo:** a switch keeps the profile, the strength and the edit history (Ctrl+Z works across
+  photos); a decoded frame is kept with its photo (~20 MB at 1600 px), so a switch does not decode again. The 100% zoom
+  re-reads the File of the shown photo.
+- **Removing** the shown photo shows the next decoded one (else the previous); the last one returns to the empty state
+  (no frame, the profile kept, "Open a RAW to see the profile").
+
+### Exposure preview
+
+Decided 2026-11-30 (desktop page, with the photo strip). Every photo of the strip has its own exposure in EV, set
+in the panel group **"Exposure (for preview only)"** (since the ADL preview: "Exposure & ADL (for preview only)") right under Profile (open, shown while a photo is shown; built
+by `lib/photo-strip.js`): the slider "Exposure of this photo" (−3…+3 EV in thirds, 0 = as shot, double-click back
+to 0), the value beside it ("+0.7 EV", amber while not 0), the group's changed mark and reset like the profile
+groups, and an EV badge on the photo's tile. The profile's Reset does not touch it.
+
+- **Preview only, never in the recipe.** The NP3 has no exposure. The group title says so, its
+  note says "Preview only. Not saved in the recipe (NP3): set exposure compensation on the camera.", it is not
+  in the edit history, the share link or the export; Export NP3 and Copy link add "— the exposure preview
+  (+1.0 EV) is not in the NP3" to their status while the shown photo is not at 0 (`transfer.js exportNote`).
+- **How:** `renderer.setExposure(ev)` multiplies the linear frame by 2^ev in the neutral pass; a brighter
+  exposure clips at the decoder's white (1.0 after WB), as the sensor would; a darker one cannot bring back
+  clipped highlights (they turn grey, as in NX). The before view (the neutral), the curve backdrop and the
+  100% zoom regions use the same exposure. At 0 EV the pipeline is unchanged bit for bit.
+- Not checked against NX Studio's exposure compensation yet (a small pack: 3 frames × −1 / +1 EV).
+
+### ADL preview
+
+Decided 2026-11-30, in the same panel group as the exposure (renamed **"Exposure & ADL (for preview only)"**; desktop
+page, per photo of the strip). An "Active D-Lighting" select: **As shot (<level>)** — the default, the camera's level
+from the NEF's MakerNote 0x0022 (`lib/nef-adl.js`; Auto, a DNG or no tag: "unknown, shown as Off") — or Off / Low /
+Normal / High / Extra high. The group's changed mark and reset cover both previews; the note reads "Preview only. Not
+saved in the recipe (NP3): set exposure compensation and Active D-Lighting on the camera."; Export NP3 / Copy link add
+"— the preview (+1.0 EV, ADL High) is not in the NP3" while the photo is off 0 EV or off "as shot".
+
+- **What it shows:** NX Studio's ADL over its Off render. Our neutral is NX's ADL Off render (the training packs use
+  sidecar value 1 = Off; spec/memory/adl-as-shot.md), so "as shot" on a frame shot with ADL Normal is now brighter than
+  the neutral was before — as the camera's JPEG is.
+- **Model** (`web/model/adl.json`, `research/adl/export.py`, from the `renders/sweep/adl` pack): per level a 24 x 24
+  table of the log2 luma gain over (log2 Y, log2 of Y blurred at sigma = 3% of the long side), linear RGB x 2^gain.
+  Against NX (13 frames, leave one out, half size): dE2000 0.55 / 0.78 / 1.08 / 1.31 for Low / Normal / High / Extra
+  high; the effect itself is 1.0 / 3.5 / 6.1 / 8.2 and two identical NX exports differ by ~0.5. NX also adds a little
+  chroma in the shadows that the model does not (≤ 1 dC at Extra high).
+- **GPU** (`lib/adl.js`): the blurred base from 1/d-size block means of log2 Y and a separable Gaussian; the apply pass
+  reads it bilinearly; the 100% zoom regions use the main frame's base through their affine. GPU vs the Python
+  reference: dE 0.003–0.007.
+
+### Starting point
+
+Decided 2026-11-30. The Profile group of the panel starts with a "Starting point" select above the name (both editor
+pages; `lib/start-point.js`, mounted into `#start-slot` of `panels.js` by `lib/editor-app.js`; the wizard leaves the
+slot empty): **Neutral** (the default: the NP3 defaults, every slider at zero, the old behaviour) and, in the group
+"Fuji X100V recipes", the eight recipes of `recipes/recipes.json` (the recipes page's profiles, names in English).
+
+- **The recipe is the baseline** (`state.baseline = { versionId: "recipe:<key>", control, recipe: true }`, as a fit
+  version is in the wizard): Reset, the group resets, a double click / double tap on a slider and the changed marks
+  (desktop marks, mobile tool dots) go back to / compare against the recipe. Reset also returns the strength to 100%.
+  The mobile Reset confirmation names the recipe ("All settings return to the Classic Chrome recipe…").
+- **Choosing** replaces the whole profile at strength 100% and is one finished action: Ctrl+Z / Undo returns the previous
+  profile together with its starting point (history snapshots carry `start`, the baseline id; core hooks
+  `snapshotExtra` / `applyExtra`). The name follows the starting point while it is a default one (NPF-MANUAL or a recipe
+  name); a name the user typed is kept.
+- **Import and links:** an NP3 import or a `?np3=` link selects the recipe whose fields it matches exactly (the recipes
+  page's "Open in the editor", a recipe exported unchanged); anything else gets Neutral (core hook `onImported`).
+  A share link of an edited recipe therefore opens against Neutral.
+- `recipes.json` loads beside the models; when it fails, the select is not shown and the editor works as before.
 
 ### Project name
 
@@ -128,7 +208,8 @@ for photographers, not engineers: plain words, few of them.
   colourful houses, Nikon only, no Fuji pair: the comparisons live on the recipes page) with that recipe
   (`recipes/landing_<key>.jpg`, 640 × 960). Hovering a slide (or, on touch screens, a first tap; a tap elsewhere
   closes it) dims it and splits it into two actions: the upper ~80 % "Compare with the real Fuji →" opens
-  `recipes.html#<recipe-key>`, the lower ~20 % "Download .NP3" downloads `recipes/np3/<Recipe Name>.NP3`; "Download all 8 (.zip)" and "Compare with the real Fuji →" to `recipes.html`;
+  `recipes.html#<recipe-key>`, the lower ~20 % "Download .NP3" downloads `recipes/np3/<Recipe Name>.NP3`; under the
+  buttons the same two rows (chips in the soft fill, muted text); "Download all 8 (.zip)" and "Compare with the real Fuji →" to `recipes.html`;
   the slides are static markup, so a new recipe needs a slide here); "Into the camera" (save, copy to
   `NIKON/CUSTOMPC/`, load via Manage Picture Control); FAQ; the author block (a round photo of the author left of
   the heading, `landing/author.jpg` 288 px shown at 144 px / 88 px on phones; GitHub, Ko-fi); the
@@ -161,7 +242,9 @@ maintained by `np3-fit-charts/kit`), each compared with the real Fuji render on 
 
 - **Header and look:** the landing's palette (light and dark), system fonts, header (logo → landing, "← Home",
   language globe, GitHub, Ko-fi / CloudTips for Russian). Title "Eight Fuji recipes for your Nikon." on one line on
-  a desktop; the lede; "Download all 8 (.zip)"; the note "The detailed comparison is made for a computer."
+  a desktop; the lede; the shooting tip as two rows one under the other, each a small chip and a line of text: (EV) "Exposure
+  compensation +0.3 EV", (ADL) "Active D-Lighting: Low to High" (chips in the accent fill, text in bold); "Download all 8 (.zip)"; the note "The detailed comparison is made for a
+  computer."
 - **Scenes:** markers (DSC_0060, shown first), interior (DSC_0063, cropped on the right before the TV), yellows
   (DSC_0075); a segmented switch, no heading. The record covers scene (DSC_0062) is not used: copyrighted
   cover art. Portraits may come later.
@@ -188,8 +271,10 @@ maintained by `np3-fit-charts/kit`), each compared with the real Fuji render on 
   (rounded) value is bold. Reason for the bounds: about 1 ΔE2000 is noticeable on flat swatches side by side.
 - **Downloads:** "Download <Recipe>.NP3" (primary) and the text link "Open in the editor →"
   (`picture-control-editor.html?np3=…`, see "Share links") at the bottom of the block; "How they were made and how
-  to install them on a Nikon" (collapsible: the Fuji settings, Zf with Active D-Lighting off, other EXPEED 7 bodies
-  unchecked, install steps and the PICCON01.NP3 renaming fallback); the trademark footer (Fujifilm and Nikon).
+  to install them on a Nikon" (collapsible: the Fuji settings; fitted on the Zf on test shots with Active D-Lighting
+  off, why +0.3 EV and ADL Low–High — a Fuji JPEG is ~0.6 EV darker in the midtones than Nikon Neutral at the same
+  exposure and the profiles repeat it, ADL lifts the shadows, slightly lighter and softer than the Fuji; other EXPEED 7
+  bodies unchecked; install steps and the PICCON01.NP3 renaming fallback); the trademark footer (Fujifilm and Nikon).
 - **Spacing:** one 16 px step between the blocks and inside the comparison block.
 - **Copy:** Russian in the author's first person, "ты" to the reader; brand names in Latin (Fuji, Nikon), "Zf".
 - **Languages:** EN / RU / DE / FR, the landing's rules; dictionaries `lib/i18n-recipes-{ru,de,fr}.js` (one key set,

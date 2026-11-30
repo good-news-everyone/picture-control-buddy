@@ -137,12 +137,12 @@ export async function runLevel8e({ browser, port, report, skip }) {
       const groups = await ev(() =>
         [...document.querySelectorAll("#panel [data-group]")].map((e) => e.dataset.group));
       report(JSON.stringify(groups) ===
-        JSON.stringify(["strength", "name", "basic", "curve", "details", "blender", "grading"]),
+        JSON.stringify(["strength", "name", "exposure", "basic", "curve", "details", "blender", "grading"]),
         `8e layout: ${groups.join(" -> ")}`);
       const openState = await ev(() =>
         [...document.querySelectorAll("#panel details.grp")].map((d) => `${d.dataset.group}:${d.open}`));
-      report(openState.filter((s) => s.endsWith(":true")).join(",") === "strength:true,basic:true",
-        `8e layout (UI-2): only Profile and Basic are open by default (${openState.join(" ")})`);
+      report(openState.filter((s) => s.endsWith(":true")).join(",") === "strength:true,exposure:true,basic:true",
+        `8e layout (UI-2): only Profile, Exposure (for preview only, hidden until a photo) and Basic are open by default (${openState.join(" ")})`);
       const prof = await ev(() => {
         const g = document.querySelector('#panel [data-group="strength"]');
         return { tag: g.tagName, open: g.open,
@@ -660,7 +660,9 @@ export async function runLevel8e({ browser, port, report, skip }) {
       report(histLen >= 1 && undo1.len <= 20, `8e Ctrl+Z: history in sessionStorage (≤20, was ${histLen})`);
     }
 
-    // --- criterion 9: two RAWs in a row, the last wins; history resets on a RAW change ---
+    // --- criterion 9: two RAWs in a row, the last wins; the photo strip keeps the history (one profile for
+    // every photo, spec/ui-pages.md "Photo strip"); DSC_5584 is already in the strip and is not added twice ---
+    const histBefore = await ev(() => JSON.parse(sessionStorage.getItem("np3hist")).stack.length);
     await page.evaluate(async () => {
       const mk = async (p, n) => new File([await (await fetch(p)).arrayBuffer()], n);
       const a = await mk("/test1/DSC_5584.NEF", "DSC_5584.NEF");
@@ -686,7 +688,10 @@ export async function runLevel8e({ browser, port, report, skip }) {
       });
       report(race.name === "SKL_3024.dng" && race.model.includes("Z 8"),
         `8e RAW change: the last frame won (${race.name}, ${race.model}, ${race.w}px)`);
-      report(race.hist === 1, `8e Ctrl+Z: a RAW change resets the history (${race.hist} snapshots)`);
+      report(race.hist === histBefore, `8e Ctrl+Z: a photo change keeps the history (${histBefore}->${race.hist} snapshots)`);
+      const strip = await ev(() => window.__np3app.strip.photos.map((x) => `${x.name}:${x.status}`).join(" "));
+      report(strip === "DSC_5584.NEF:ready SKL_3024.dng:ready",
+        `8e photo strip: two photos, the repeated RAW not added twice (${strip})`);
     }
 
     // --- 100% zoom of the editor (spec/ui-zoom-plan.md "Profile editor"): the stretched zoom, the keys, the
@@ -826,12 +831,12 @@ export async function runLevel8e({ browser, port, report, skip }) {
       const pg = await ev(() => ({
         wizard: ["start", "compare", "more", "report", "leave-confirm", "to-start", "ed-to-compare", "ed-to-more"]
           .filter((id) => document.getElementById(id)),
-        imp: !!document.getElementById("import"), drop: !!document.getElementById("drop"),
+        imp: !!document.getElementById("import"), drop: !!document.getElementById("strip") && !document.getElementById("drop"),
         step: window.__np3app.state.step, baseline: window.__np3app.state.baseline,
       }));
       report(pg.wizard.length === 0 && pg.imp && pg.drop && pg.step === "edit" && pg.baseline === null,
         `8e page: the editor only — no Start/Compare/More/report/leave dialog (${pg.wizard.join(", ") || "none"}),` +
-        " RAW drop zone and Import NP3 present, the neutral baseline");
+        " the photo strip (no left drop zone) and Import NP3 present, the neutral baseline");
       const raw0 = await ev(() => window.__np3app.state.raw?.name);
       await ev(() => window.__t8.dropFile("/test1/DSC_5584.jpg", "DSC_5584.JPG"));
       const j = await ev(() => ({ status: window.__np3app.state.status, raw: window.__np3app.state.raw?.name }));

@@ -12,6 +12,7 @@
   :root {
     color-scheme: dark;
     --bg: #262626; --panel: #1e1e1e; --line: #3a3a3a; --text: #d6d6d6; --dim: #8c8c8c;
+    --strip: #141414;   /* the pair strip along the bottom: darker than the panels (as css/common.css) */
     --accent: #e6e6e6; --bad: #e07a6a; --ok: #9cc79a;
   }
   * { box-sizing: border-box; }
@@ -344,9 +345,8 @@
     cursor: pointer; line-height: 0; background: #000; }
   .cmp-th.selected { border-color: var(--accent); }
   /* the pair strip (decision #11): a RAW drop zone; tiles dimmed until a version includes them */
-  #cmp-strip { margin: 8px 14px 0; padding: 6px; border: 1px dashed transparent; border-radius: 6px;
-    align-items: flex-start; }
-  #cmp-strip.over { border-color: var(--accent); }
+  #cmp-strip { margin: 0; padding: 0; align-items: center; }
+  #cmp-strip.over { outline: 1px dashed var(--accent); outline-offset: 4px; }
   .cmp-th { min-width: 48px; min-height: 48px; }
   .cmp-th.inactive canvas, .cmp-th.inactive .cmp-th-empty { opacity: .45; }
   .cmp-th.blocked { cursor: not-allowed; }
@@ -381,10 +381,12 @@
   .cov-callout { margin: 6px 0 4px; padding: 6px 8px; background: rgba(0, 0, 0, .35);
     border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
   .cov-callout > :first-child { margin-top: 0; } .cov-callout > :last-child { margin-bottom: 0; }
-  /* the top row: the strip, then the square Refit (about a thumbnail's size) */
-  #cmp-top { display: flex; align-items: flex-start; gap: 8px; margin-right: 14px; }
+  /* the bottom row (2026-11-30: moved down, a dark film strip as in photo editors): the strip, then the
+     square Refit (about a thumbnail's size); the view modes and the strength stay at the top (#cmp-bar) */
+  #cmp-top { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 14px;
+    background: var(--strip); border-top: 1px solid var(--line); }
   #cmp-top #cmp-strip { flex: 1; min-width: 0; }
-  #cmp-refit-box { flex: none; margin-top: 14px; width: 84px; }
+  #cmp-refit-box { flex: none; width: 84px; }
   #cmp-refit { width: 84px; height: 84px; padding: 4px; font-weight: 600; line-height: 1.2;
     white-space: normal; }
   #cmp-refit:not(:disabled) { border-color: var(--accent); }
@@ -605,14 +607,6 @@
 </aside>
 
 <section id="compare">
-  <!-- the pair list (spec/ui.md decision #11): tiles, × to remove, the whole strip takes RAW drops -->
-  <div id="cmp-top">
-    <div id="cmp-strip"></div>
-    <!-- Refit at the top, right of the strip: a square about the size of a thumbnail -->
-    <div id="cmp-refit-box">
-      <button type="button" id="cmp-refit" disabled data-i18n="Refit">Refit</button>
-    </div>
-  </div>
   <input type="file" id="cmp-raw-file" accept=".nef,.NEF,.dng,.DNG" multiple hidden>
   <div id="cmp-bar">
     <div class="tgl" id="cmp-modes">
@@ -643,6 +637,14 @@
   </div>
   <div id="cmp-caption" class="hint" data-i18n="Approximate calculation in the browser — not an exact NX Studio render.">
     Approximate calculation in the browser — not an exact NX Studio render.</div>
+  <!-- the pair list (spec/ui.md decision #11), along the bottom since 2026-11-30: tiles, × to remove, the
+       whole strip takes RAW drops; Refit right of it, a square about the size of a thumbnail -->
+  <div id="cmp-top">
+    <div id="cmp-strip"></div>
+    <div id="cmp-refit-box">
+      <button type="button" id="cmp-refit" disabled data-i18n="Refit">Refit</button>
+    </div>
+  </div>
 </section>
 
 

@@ -1,6 +1,6 @@
 ---
 name: adl-as-shot
-description: "NX exports used with np3-fit must keep Active D-Lighting \"as shot\" (sidecar value 1), never off"
+description: "NX exports used with np3-fit are rendered with Active D-Lighting Off (sidecar value 1); value 0 is as shot"
 metadata:
   node_type: memory
   type: project
@@ -8,10 +8,16 @@ metadata:
   modified: 2026-11-09T23:18:22.176Z
 ---
 
-The development model was trained on NX exports with Active D-Lighting "as shot" (ActiveDLightingFilter = 1 in the sidecar). That matches what the camera itself does.
+The development model was trained on NX exports with ActiveDLightingFilter = 1 in the sidecar, which is ADL **Off**
+(corrected 2026-11-30: NX writes 1 when Off is chosen by hand, and 0 renders "as shot"; the sidecar menu values are
+0 as shot, 1 Off, 2 Low, 3 Normal, 4 High, 7 Extra high — `sweep.ADL_LEVELS`). So our neutral is NX's ADL Off render,
+whatever ADL the camera used; the camera's own JPEG applies its ADL on top (the editor's ADL preview models that).
 
-**Why:** turning ADL off in NX makes frames shot with ADL Normal about 0.3 stop brighter than our neutral, which showed up as ΔE errors of 3–6 L on the preset fitting test (2026-11-10). One round of NX exports was wasted on this.
+**Why:** the 2026-11-10 preset test exported with value 0 (as shot) and frames shot with ADL Normal came out 3–6 L
+brighter than our neutral; switching the packs to value 1 fixed it — at the time this was read as "1 = as shot".
 
-**How to apply:** never tell the user to turn ADL off in NX. `sweep.py` packs set ADL as shot through `adl_as_shot`. When a frame's neutral is uniformly brighter or darker than NX, check camera ADL (`exiv2 -K Exif.Nikon3.ActiveDLighting`) and the sidecar ADL value first.
+**How to apply:** `sweep.py` packs set value 1 through `adl_off` (`adl_as_shot` is the old alias). When a frame's
+neutral is uniformly brighter or darker than NX, check camera ADL (MakerNote 0x0022, `sweep.camera_adl`) and the
+sidecar ADL value first: value 0 on a frame shot with ADL on renders that ADL.
 
 Related: [[goal-ui-manual-tuning]]

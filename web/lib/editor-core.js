@@ -17,6 +17,7 @@ import { scaled } from "./strength.js";
 import { loadModel as loadNeutral } from "./neutral.js";
 import { fetchModel } from "./profile.js";
 import { fetchDetail } from "./detail.js";
+import { fetchAdl } from "./adl.js";
 import { Renderer } from "./renderer.js";
 import { createRawLoader } from "./loader.js";
 import { t, applyI18n, i18nSet } from "./i18n.js";
@@ -57,6 +58,11 @@ export const rawErrorText = (code) => t(ERRORS[code] || code);
  *                            final or the neutral); hooks.onFrame(st) — applyEditorFrame took a new
  *                            frame (state.raw is already the new one). Both are optional; only the
  *                            desktop editor's zoom (lib/editor-zoom.js) uses them;
+ *   hooks.snapshotExtra()  — fields added to every history snapshot; hooks.applyExtra(s) — called
+ *                            with a snapshot before undo / redo restores it; hooks.onImported() —
+ *                            an NP3 import / ?np3= link replaced the control (before the history
+ *                            restarts). The profile editor's starting point (lib/start-point.js)
+ *                            keeps its baseline in the history through these three;
  *   transfer       — setupTransfer options (import on/off, the share target).
  * Resolves to the core API once the models are loaded and the renderer exists.
  */
@@ -94,7 +100,8 @@ export async function createEditorCore({ extraState = {}, statusIds = [], hooks 
     ...extraState,
     // the manual-adjustment baseline (stage 6, web/lib/baseline.js): { versionId, control }
     // — a deep copy of the selected fit version's control while the wizard's editor works
-    // against it; null in the profile editor (resets go to neutral)
+    // against it; in the profile editor the chosen Fuji recipe ({ versionId: "recipe:<key>",
+    // control, recipe: true }, lib/start-point.js) or null for the Neutral starting point
     baseline: null,
     raw: null,
     control,
@@ -211,12 +218,15 @@ export async function createEditorCore({ extraState = {}, statusIds = [], hooks 
   };
 
   // ---------- the baseline provider (stage 6) ----------
-  // One provider for every widget: the selected fit version in the wizard, the neutral
-  // defaults in the profile editor (spec/ui.md "Decisions" #2).
+  // One provider for every widget: the selected fit version in the wizard, the starting point
+  // in the profile editor — a Fuji recipe or the neutral defaults (spec/ui.md "Decisions" #2,
+  // spec/ui-pages.md "Starting point"). recipe: the baseline is a recipe (Reset also returns the
+  // strength to 100%, as the neutral reset does; a fit version keeps it).
   const NEUTRAL = neutralControl();
   function getBaseline() {
-    return state.baseline ? { control: state.baseline.control, fitted: true, versionId: state.baseline.versionId }
-                          : { control: NEUTRAL, fitted: false, versionId: null };
+    const b = state.baseline;
+    return b ? { control: b.control, fitted: !b.recipe, recipe: !!b.recipe, versionId: b.versionId }
+             : { control: NEUTRAL, fitted: false, recipe: false, versionId: null };
   }
 
   // ---------- panel ----------
@@ -228,8 +238,10 @@ export async function createEditorCore({ extraState = {}, statusIds = [], hooks 
 
   // ---------- edit history: Ctrl+Z (spec/ui-manual-mvp.md "Edit history") ----------
   const hist = createHistory({
-    snapshot: () => JSON.parse(JSON.stringify({ control: state.control, strength: state.strength })),
+    snapshot: () => JSON.parse(JSON.stringify({ control: state.control, strength: state.strength,
+                                                 ...(hooks.snapshotExtra?.() ?? {}) })),
     apply: (s) => {
+      hooks.applyExtra?.(s);                     // the starting point first: the marks compare against it
       Object.assign(state.control, s.control);   // the state.control identity is preserved
       state.strength = s.strength;
       panel.refresh();
@@ -271,24 +283,29 @@ export async function createEditorCore({ extraState = {}, statusIds = [], hooks 
 
   // ---------- models ----------
   setStatus(t("loading models…"), "progress");
-  const [dev, profile, detail] = await Promise.all([
+  const [dev, profile, detail, , adl] = await Promise.all([
     loadNeutral(),          // model/dev.json + dev_lut.bin
     fetchModel("model"),    // model/profile.json + profile.bin
     fetchDetail(""),        // model/detail.json + detail.bin
     fetch("model/wbmap.json").then((r) => r.json()).then((j) => setWbMapWeights(j.weights)),
+    fetchAdl(""),           // model/adl.json: the ADL preview (lib/adl.js); null = no preview
   ]);
-  renderer = new Renderer(gl, { dev, profile, detail }, { develop: () => pendingFrame });
+  renderer = new Renderer(gl, { dev, profile, detail, adl }, { develop: () => pendingFrame });
 
   // Applies a ready frame to the editor (the loader's editor path and the wizard entering the
   // editor from a pair share it — the frame is already decoded, develop is not called).
-  function applyEditorFrame(st) {
+  // keepHistory: the profile editor's photo strip (lib/photo-strip.js) — one profile for every
+  // photo, so a photo switch keeps the edit history; otherwise a new frame restarts it.
+  function applyEditorFrame(st, { keepHistory = false } = {}) {
     state.generation = st.gen ?? state.generation;
     state.raw = { bytes: null, image: st.image, info: st.info, name: st.name };
     pendingFrame = st.image;
     renderer.setFrame(null);                 // the frame is from the Worker (or a pair), develop is not called
     hooks.onFrame?.(st);                     // the desktop editor's zoom: a new frame ends the old view and its hold
-    hist.clear();                            // changing RAW resets the edit history
-    hist.push();                             // base snapshot: the current profile on the new frame
+    if (!keepHistory) {
+      hist.clear();                          // changing RAW resets the edit history
+      hist.push();                           // base snapshot: the current profile on the new frame
+    }
     curveEditor.sync();                      // the backdrop histogram moves to the new frame
     renderCurrent();
     const i = st.info;
@@ -308,6 +325,20 @@ export async function createEditorCore({ extraState = {}, statusIds = [], hooks 
     setStatus(t("Ready"));
   }
 
+  /** Back to the empty state (the photo strip removed its last photo): no frame, the profile stays. */
+  function clearFrame() {
+    state.raw = null;
+    pendingFrame = null;
+    view.hidden = true;
+    hooks.onFrame?.(null);
+    curveEditor.sync();
+    const info = $("info");
+    if (info) info.innerHTML = "<dt>—</dt><dd></dd>";
+    const warn = $("warn");
+    if (warn) warn.hidden = true;
+    beforeAfter.update();
+  }
+
   const loader = createRawLoader({ worker: "lib/raw-worker.js", onUpdate: (st) => {
     if (st.tag && hooks.onLoaderUpdate?.(st)) return;
     if (st.type === "busy") {
@@ -322,7 +353,7 @@ export async function createEditorCore({ extraState = {}, statusIds = [], hooks 
 
   // ---------- NP3 import/export/share ----------
   transfer = setupTransfer({ state, panel, renderCurrent, setStatus,
-    onReset: () => { hist.clear(); hist.push(); },   // an NP3 import resets the edit history
+    onReset: () => { hooks.onImported?.(); hist.clear(); hist.push(); },   // an NP3 import resets the edit history
     softDisable: isMobile, shareExport: isMobile,
     onBlocked: isMobile ? (kind, payload) => mobile?.onBlocked?.(kind, payload) : null,
     ...transferOpts });
@@ -338,7 +369,7 @@ export async function createEditorCore({ extraState = {}, statusIds = [], hooks 
 
   return { state, setStatus, renderer, loader, panel, hist, curveEditor, blendingView,
            gradingView, beforeAfter, transfer, renderCurrent, scheduleRender, getBaseline,
-           setBaseline, applyEditorFrame, setFrameImage, requestLut, NEUTRAL, shell, isMobile,
+           setBaseline, applyEditorFrame, clearFrame, setFrameImage, requestLut, NEUTRAL, shell, isMobile,
            get lutDead() { return lutDead; },
            get mobile() { return mobile; }, set mobile(m) { mobile = m; },
            get onStatus() { return onStatus; }, set onStatus(fn) { onStatus = fn; } };

@@ -7,6 +7,9 @@
   color-scheme: dark;
   --bg: #262626; --panel: #1e1e1e; --line: #3a3a3a; --text: #d6d6d6; --dim: #8c8c8c;
   --accent: #e6e6e6; --bad: #e07a6a; --ok: #9cc79a;
+  /* the photo strip at the bottom of the viewer (the editor's #strip, the wizard's #cmp-top): darker
+     than the side panels, as a film strip in photo editors */
+  --strip: #141414;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
@@ -50,6 +53,8 @@ details.grp summary { cursor: pointer; color: var(--accent); font-weight: 600;
 /* #p-name (the name input, since M2) is styled by the page: the desktop keeps the plain input,
    mobile.css makes it full width — an id selector here would change the desktop pixels. */
 #p-name-err { margin: 2px 0; }
+/* the profile editor's starting point (lib/start-point.js): above the name, full width */
+#p-start { width: 100%; margin: 2px 0 6px; }
 
 /* Mode toggle group (UI-2 package, ref spec/toggle): one container with a border,
    the active button is filled, the inactive ones are transparent. */

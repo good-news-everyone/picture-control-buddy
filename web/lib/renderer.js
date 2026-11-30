@@ -13,6 +13,17 @@
 // blurs between edits of only tool values/tables (same frame, same LUT, same sigmas). The
 // final frame is kept in the "final" texture — before/after returns it with a blit.
 //
+// Exposure preview (the desktop editor's photo strip, spec/ui-pages.md "Exposure preview"): setExposure(ev)
+// multiplies the linear frame by 2^ev before the neutral, clipped at the decoder's white (1.0 after WB) when
+// brightening — the neutral, the profile render, the before view and the zoom regions all see it. It is a
+// preview of another camera exposure, never a profile field: the NP3 has no exposure. At 0 EV the neutral
+// pass is unchanged bit for bit (the gain and the clip are skipped).
+//
+// ADL preview (spec/ui-pages.md "ADL preview", lib/adl.js): setAdl(level) puts NX's Active D-Lighting (2 Low, 3 Normal,
+// 4 High, 7 Extra high; 1 = Off, the neutral as is) over the neutral — the neutral cache then holds the ADL'd frame,
+// so the profile render, the before view and the CPU copies all see it; regions take the main frame's blurred base
+// through their affine (renderRegion's lowRes). Never a profile field either.
+//
 // Vignetting is not part of the application (plan section 3): vigAB = (0, 0) by default.
 // Level 7 is compared with render.py, which does apply vignetting — so render accepts an
 // optional vigAB (values from golden, like levels 2/2a).
@@ -22,15 +33,18 @@ import { applyDetailGL, detailPlan, scaleOf, applyDetailRegionGL, regionEntries,
   REGION_LOWRES_MIN_SIGMA, createDetailStore, disposeDetailStore, storeTexture, lumaPassGL, blurPassGL,
   mainDetailTexture } from "./detail.js";
 import { serialize, COLORS, ZONES } from "./np3.js";
+import { AdlPass } from "./adl.js";
 
 const NEUTRAL_FRAG = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D;
-uniform sampler2D uLin; uniform ivec2 uSize;
+uniform sampler2D uLin; uniform ivec2 uSize; uniform float uGain;
 __NEUTRAL_GLSL__
 out vec4 o;
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);   // texture space: row 0 is the top of the frame
   vec3 lin = vignette(texelFetch(uLin, p, 0).rgb, p, uSize);
+  // the exposure preview: 2^ev, a brighter exposure clips at the decoder's white as the sensor would
+  if (uGain != 1.0) lin = uGain > 1.0 ? min(lin * uGain, vec3(1.0)) : lin * uGain;
   o = vec4(neutral(lin), 1.0);
 }`;
 
@@ -127,6 +141,9 @@ export class Renderer {
     this.frame = null;          // {w, h, rgb} of the last develop
     this.frameTag = 0;          // grows on setFrame: a tag for the detail and final caches
     this.neutralCache = null;   // {key, tex, rgba?} — rgba (CPU copy) only on request
+    this.exposure = 0;          // the exposure preview in EV (setExposure); not a profile field
+    this.adlLevel = 1;          // the ADL preview (setAdl): 1 Off, 2 / 3 / 4 / 7 Low … Extra high
+    this.adl = models.adl ? new AdlPass(gl, models.adl) : null;
     this.lutCache = new Map();  // key — lutCacheKey(n), up to 4 most recent LUTs
     this.lutN = 33;             // the interactive preview sets less (app.js, see plan §5)
     this._detail = null;        // the detail luma/blur cache
@@ -151,6 +168,33 @@ export class Renderer {
     this.finalKey = null;
     return this.frame;
   }
+
+  /** The exposure preview in EV (0 = as shot): every frame cache restarts (the neutral, the detail luma,
+   *  the final frame, the zoom's main blurs: they all follow frameTag). Returns true when it changed. */
+  setExposure(ev) {
+    ev = Number(ev) || 0;
+    if (ev === this.exposure) return false;
+    this.exposure = ev;
+    this.frameTag++;
+    this.neutralCache = null;
+    this._detail = null;
+    this.finalKey = null;
+    return true;
+  }
+
+  /** The ADL preview level (1 = Off; 2 / 3 / 4 / 7 when the model has it). Returns true when it changed. */
+  setAdl(level) {
+    level = this.adl?.has(level) ? level : 1;
+    if (level === this.adlLevel) return false;
+    this.adlLevel = level;
+    this.frameTag++;
+    this.neutralCache = null;
+    this._detail = null;
+    this.finalKey = null;
+    return true;
+  }
+
+  _neutralKey(w, h, vignette) { return `${w}x${h}:${vignette[0]},${vignette[1]}:${this.exposure}:${this.adlLevel}`; }
 
   /** Profile control: stores it and computes the narrow LUT key (color/tone only). */
   setProfile(control) {
@@ -225,7 +269,7 @@ export class Renderer {
   _ensureNeutral({ vignette = [0, 0] } = {}) {
     const gl = this.gl;
     const { w, h, rgb } = this.frame;
-    const key = `${w}x${h}:${vignette[0]},${vignette[1]}`;
+    const key = this._neutralKey(w, h, vignette);
     if (this.neutralCache && this.neutralCache.key === key) return this.neutralCache;
     this.stats.neutrals++;
     const lin = this._tex("lin", 0);
@@ -237,13 +281,23 @@ export class Renderer {
     gl.uniform1i(gl.getUniformLocation(this.neutralProg, "uLin"), 0);
     gl.uniform2i(gl.getUniformLocation(this.neutralProg, "uSize"), w, h);
     gl.uniform2f(gl.getUniformLocation(this.neutralProg, "vigAB"), vignette[0], vignette[1]);
+    gl.uniform1f(gl.getUniformLocation(this.neutralProg, "uGain"), 2 ** this.exposure);
     const out = this._tex("neutral", 7);
     this._draw(out, w, h, () => {
       gl.activeTexture(gl.TEXTURE7);
       gl.bindTexture(gl.TEXTURE_2D, out);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, w, h, 0, gl.RGBA, gl.FLOAT, null);
     });
-    this.neutralCache = { key, tex: out };
+    let tex = out;
+    if (this.adlLevel !== 1 && this.adl) {      // the ADL preview over the neutral, into its own texture
+      const base = this.adl.base(out, w, h, `${this.frameTag}|${key}`);
+      tex = this._tex("neutralAdl", 6);
+      gl.activeTexture(gl.TEXTURE6);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, w, h, 0, gl.RGBA, gl.FLOAT, null);
+      this.adl.apply(out, tex, w, h, this.adlLevel, base);
+    }
+    this.neutralCache = { key, tex };
     return this.neutralCache;
   }
 
@@ -321,10 +375,10 @@ export class Renderer {
   render({ vignette = [0, 0], scale = null, toScreen = false } = {}) {
     const gl = this.gl;
     const { w, h } = this.frame;
-    this._ensureNeutral({ vignette });
+    const nc = this._ensureNeutral({ vignette });
     const lut = this._profileTex();
     gl.activeTexture(gl.TEXTURE7);
-    gl.bindTexture(gl.TEXTURE_2D, this._tex("neutral", 7));
+    gl.bindTexture(gl.TEXTURE_2D, nc.tex);
     gl.useProgram(this.profileProg);
     gl.uniform1i(gl.getUniformLocation(this.profileProg, "uBase"), 7);
     gl.uniform1i(gl.getUniformLocation(this.profileProg, "uProf"), 3);
@@ -376,8 +430,10 @@ export class Renderer {
   // program uniforms it relies on are set at each use (only the devmodel ones are set once and not
   // touched here), so a following render()/blitFinal() is unaffected.
 
-  /** The neutral pass of an rgb frame into the store texture p+"A" (RGBA32F w x h); returns it. */
-  _regionNeutral(st, p, rgb, w, h) {
+  /** The neutral pass of an rgb frame into the store texture p+"A" (RGBA32F w x h); returns it. With the ADL preview on,
+   *  the ADL'd neutral (p+"N") from the main frame's base: map — region px centre -> main frame px (identity: the main
+   *  frame itself; null: no mapping known, the ADL is skipped). */
+  _regionNeutral(st, p, rgb, w, h, map = [1, 0, 0, 0, 1, 0]) {
     const gl = this.gl;
     const lin = storeTexture(gl, st, p + "lin", 0, gl.RGB32F, gl.RGB, gl.FLOAT, w, h);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -386,19 +442,26 @@ export class Renderer {
     gl.uniform1i(gl.getUniformLocation(this.neutralProg, "uLin"), 0);
     gl.uniform2i(gl.getUniformLocation(this.neutralProg, "uSize"), w, h);
     gl.uniform2f(gl.getUniformLocation(this.neutralProg, "vigAB"), 0, 0);
+    gl.uniform1f(gl.getUniformLocation(this.neutralProg, "uGain"), 2 ** this.exposure);
     const A = storeTexture(gl, st, p + "A", 7, gl.RGBA32F, gl.RGBA, gl.FLOAT, w, h);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, lin);
     this._draw(A, w, h, () => {});
-    return A;
+    if (this.adlLevel === 1 || !this.adl || !map || !this.frame) return A;
+    const mw = this.frame.w, mh = this.frame.h;
+    const mainKey = this._ensureNeutral().key;   // the main frame's base (cached with its neutral)
+    const base = this.adl.base(this._tex("neutral", 7), mw, mh, `${this.frameTag}|${mainKey}`);
+    const N = storeTexture(gl, st, p + "N", 6, gl.RGBA32F, gl.RGBA, gl.FLOAT, w, h);
+    this.adl.apply(A, N, w, h, this.adlLevel, base, map);
+    return N;
   }
 
   /** neutral -> profile LUT of an rgb frame into store textures p+"A" (neutral) and p+"B" (profile
    *  output), RGBA32F w x h. neutralTex — an already computed neutral texture of this frame (skips
    *  the neutral pass, A is then not written). Returns the profile output texture. */
-  _regionProfile(st, p, rgb, w, h, lut, neutralTex = null) {
+  _regionProfile(st, p, rgb, w, h, lut, neutralTex = null, map = undefined) {
     const gl = this.gl;
-    const A = neutralTex || this._regionNeutral(st, p, rgb, w, h);
+    const A = neutralTex || this._regionNeutral(st, p, rgb, w, h, map);
     const B = storeTexture(this.gl, st, p + "B", 4, gl.RGBA32F, gl.RGBA, gl.FLOAT, w, h);
     gl.activeTexture(gl.TEXTURE7);
     gl.bindTexture(gl.TEXTURE_2D, A);
@@ -438,7 +501,7 @@ export class Renderer {
     if (!m.haveY) {
       const nc = this.neutralCache;
       const B = this._regionProfile(m.store, "m", this.frame.rgb, mw, mh, lut,
-        nc && nc.key === `${mw}x${mh}:0,0` ? nc.tex : null);
+        nc && nc.key === this._neutralKey(mw, mh, [0, 0]) ? nc.tex : null);
       lumaPassGL(gl, d, m.store, "y", B, mw, mh);
       this._dropStoreTextures(m.store, ["mlin", "mA", "mB"]);
       m.haveY = true;
@@ -472,7 +535,7 @@ export class Renderer {
     const gl = this.gl, d = this.models.detail;
     if (neutralOnly) {   // the Nikon neutral of the region (the editor's before view): no profile, LUT or detail
       const nst = this._region || (this._region = createDetailStore());
-      const N = this._regionNeutral(nst, "r", rgb, w, h);
+      const N = this._regionNeutral(nst, "r", rgb, w, h, lowRes?.affine ?? null);
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, N, 0);
       const nres = new Float32Array(w * h * 4);
@@ -495,7 +558,7 @@ export class Renderer {
       if (this._regionMain) this._regionMain.used.clear();
     }
     const st = this._region || (this._region = createDetailStore());
-    const prof = this._regionProfile(st, "r", rgb, w, h, lut);
+    const prof = this._regionProfile(st, "r", rgb, w, h, lut, null, lowRes?.affine ?? null);
     let out = prof;
     const n = regionEntries(d, this.control, scale, { base: true, lowRes: low }).length;
     if (n > 0) {
