@@ -146,4 +146,10 @@ export default {
   "decoding…": "décodage…",
   "RAW error": "Erreur RAW",
   "Already in the strip: {name}": "Déjà dans le bandeau : {name}",
+  // the exposure preview (lib/photo-strip.js)
+  "Exposure of this photo": "Exposition de cette photo",
+  "Double-click: back to the exposure as shot": "Double-clic : revenir à l’exposition de la prise de vue",
+  "Preview only. Not saved in the recipe (NP3): set exposure compensation on the camera.": "Aperçu uniquement. Non enregistré dans la recette (NP3) : réglez la correction d’exposition sur l’appareil.",
+  "the exposure preview ({ev}) is not in the NP3": "l’exposition d’aperçu ({ev}) n’est pas dans le NP3",
+  "Exposure preview only, not in the NP3": "Exposition d’aperçu uniquement, absente du NP3",
 };

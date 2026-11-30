@@ -83,6 +83,22 @@ background `--strip`, darker than the side panels, moved down 2026-11-30 as in p
 - **Removing** the shown photo shows the next decoded one (else the previous); the last one returns to the empty state
   (no frame, the profile kept, "Open a RAW to see the profile").
 
+### Exposure preview
+
+Decided 2026-11-30 (desktop page, with the photo strip). Every photo of the strip has its own exposure in EV:
+a slider at the right end of the strip ("Exposure of this photo", −3…+3 EV in thirds, 0 = as shot, double-click
+back to 0), the value beside it ("+0.7 EV", amber while not 0) and an EV badge on the tile.
+
+- **Preview only, never in the recipe.** The NP3 has no exposure. The slider is outside the profile panel, its
+  note says "Preview only. Not saved in the recipe (NP3): set exposure compensation on the camera.", it is not
+  in the edit history, the share link or the export; Export NP3 and Copy link add "— the exposure preview
+  (+1.0 EV) is not in the NP3" to their status while the shown photo is not at 0 (`transfer.js exportNote`).
+- **How:** `renderer.setExposure(ev)` multiplies the linear frame by 2^ev in the neutral pass; a brighter
+  exposure clips at the decoder's white (1.0 after WB), as the sensor would; a darker one cannot bring back
+  clipped highlights (they turn grey, as in NX). The before view (the neutral), the curve backdrop and the
+  100% zoom regions use the same exposure. At 0 EV the pipeline is unchanged bit for bit.
+- Not checked against NX Studio's exposure compensation yet (a small pack: 3 frames × −1 / +1 EV).
+
 ### Starting point
 
 Decided 2026-11-30. The Profile group of the panel starts with a "Starting point" select above the name (both editor

@@ -48,8 +48,12 @@ export function shareLinkOf(bytes, base = location.href) {
 // onBlocked("name") can explain it; shareExport — Export tries the system share sheet first and
 // falls back to the download; onBlocked(kind, payload) — "name" (a blocked tap) or "clipboard"
 // (copying failed, payload = the link). setStatus(text, kind): kind is "info" | "progress" | "error".
+// exportNote() — optional: a note added to the export / link statuses, or null (the desktop editor's
+// exposure preview: "the exposure preview (+1.0 EV) is not in the NP3").
 export function setupTransfer({ state, panel, renderCurrent, setStatus, onReset = null,
-                                softDisable = false, shareExport = false, onBlocked = null }) {
+                                softDisable = false, shareExport = false, onBlocked = null,
+                                exportNote = null }) {
+  const noted = (s) => { const n = exportNote?.(); return n ? `${s} — ${n}` : s; };
   const importBtn = document.getElementById("import");
   const exportBtn = document.getElementById("export");
   const shareBtn = document.getElementById("share");
@@ -148,7 +152,7 @@ export function setupTransfer({ state, panel, renderCurrent, setStatus, onReset 
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
-    setStatus(t("Exported: {name}", { name }));
+    setStatus(noted(t("Exported: {name}", { name })));
   }
 
   // The system share sheet (phones). Called synchronously from the tap, so the user activation
@@ -194,7 +198,7 @@ export function setupTransfer({ state, panel, renderCurrent, setStatus, onReset 
     try {
       link = shareLink();
       await navigator.clipboard.writeText(link);
-      setStatus(t("Link copied: {name}", { name: finalName() }));
+      setStatus(noted(t("Link copied: {name}", { name: finalName() })));
     } catch (e) {
       if (link && onBlocked) {
         // the page offers the link elsewhere (the info sheet on mobile)

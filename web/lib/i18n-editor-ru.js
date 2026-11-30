@@ -151,4 +151,10 @@ export default {
   "decoding…": "распаковка…",
   "RAW error": "Ошибка RAW",
   "Already in the strip: {name}": "Уже есть в ленте: {name}",
+  // the exposure preview (lib/photo-strip.js)
+  "Exposure of this photo": "Экспозиция этого фото",
+  "Double-click: back to the exposure as shot": "Двойной клик — вернуть экспозицию как при съёмке",
+  "Preview only. Not saved in the recipe (NP3): set exposure compensation on the camera.": "Только для просмотра. В рецепт (NP3) не сохраняется: поправку экспозиции ставь на камере.",
+  "the exposure preview ({ev}) is not in the NP3": "экспозиция просмотра ({ev}) в NP3 не входит",
+  "Exposure preview only, not in the NP3": "Экспозиция только для просмотра, в NP3 не входит",
 };

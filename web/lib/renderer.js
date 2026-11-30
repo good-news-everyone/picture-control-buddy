@@ -13,6 +13,12 @@
 // blurs between edits of only tool values/tables (same frame, same LUT, same sigmas). The
 // final frame is kept in the "final" texture — before/after returns it with a blit.
 //
+// Exposure preview (the desktop editor's photo strip, spec/ui-pages.md "Exposure preview"): setExposure(ev)
+// multiplies the linear frame by 2^ev before the neutral, clipped at the decoder's white (1.0 after WB) when
+// brightening — the neutral, the profile render, the before view and the zoom regions all see it. It is a
+// preview of another camera exposure, never a profile field: the NP3 has no exposure. At 0 EV the neutral
+// pass is unchanged bit for bit (the gain and the clip are skipped).
+//
 // Vignetting is not part of the application (plan section 3): vigAB = (0, 0) by default.
 // Level 7 is compared with render.py, which does apply vignetting — so render accepts an
 // optional vigAB (values from golden, like levels 2/2a).
@@ -25,12 +31,14 @@ import { serialize, COLORS, ZONES } from "./np3.js";
 
 const NEUTRAL_FRAG = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D;
-uniform sampler2D uLin; uniform ivec2 uSize;
+uniform sampler2D uLin; uniform ivec2 uSize; uniform float uGain;
 __NEUTRAL_GLSL__
 out vec4 o;
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);   // texture space: row 0 is the top of the frame
   vec3 lin = vignette(texelFetch(uLin, p, 0).rgb, p, uSize);
+  // the exposure preview: 2^ev, a brighter exposure clips at the decoder's white as the sensor would
+  if (uGain != 1.0) lin = uGain > 1.0 ? min(lin * uGain, vec3(1.0)) : lin * uGain;
   o = vec4(neutral(lin), 1.0);
 }`;
 
@@ -127,6 +135,7 @@ export class Renderer {
     this.frame = null;          // {w, h, rgb} of the last develop
     this.frameTag = 0;          // grows on setFrame: a tag for the detail and final caches
     this.neutralCache = null;   // {key, tex, rgba?} — rgba (CPU copy) only on request
+    this.exposure = 0;          // the exposure preview in EV (setExposure); not a profile field
     this.lutCache = new Map();  // key — lutCacheKey(n), up to 4 most recent LUTs
     this.lutN = 33;             // the interactive preview sets less (app.js, see plan §5)
     this._detail = null;        // the detail luma/blur cache
@@ -151,6 +160,21 @@ export class Renderer {
     this.finalKey = null;
     return this.frame;
   }
+
+  /** The exposure preview in EV (0 = as shot): every frame cache restarts (the neutral, the detail luma,
+   *  the final frame, the zoom's main blurs: they all follow frameTag). Returns true when it changed. */
+  setExposure(ev) {
+    ev = Number(ev) || 0;
+    if (ev === this.exposure) return false;
+    this.exposure = ev;
+    this.frameTag++;
+    this.neutralCache = null;
+    this._detail = null;
+    this.finalKey = null;
+    return true;
+  }
+
+  _neutralKey(w, h, vignette) { return `${w}x${h}:${vignette[0]},${vignette[1]}:${this.exposure}`; }
 
   /** Profile control: stores it and computes the narrow LUT key (color/tone only). */
   setProfile(control) {
@@ -225,7 +249,7 @@ export class Renderer {
   _ensureNeutral({ vignette = [0, 0] } = {}) {
     const gl = this.gl;
     const { w, h, rgb } = this.frame;
-    const key = `${w}x${h}:${vignette[0]},${vignette[1]}`;
+    const key = this._neutralKey(w, h, vignette);
     if (this.neutralCache && this.neutralCache.key === key) return this.neutralCache;
     this.stats.neutrals++;
     const lin = this._tex("lin", 0);
@@ -237,6 +261,7 @@ export class Renderer {
     gl.uniform1i(gl.getUniformLocation(this.neutralProg, "uLin"), 0);
     gl.uniform2i(gl.getUniformLocation(this.neutralProg, "uSize"), w, h);
     gl.uniform2f(gl.getUniformLocation(this.neutralProg, "vigAB"), vignette[0], vignette[1]);
+    gl.uniform1f(gl.getUniformLocation(this.neutralProg, "uGain"), 2 ** this.exposure);
     const out = this._tex("neutral", 7);
     this._draw(out, w, h, () => {
       gl.activeTexture(gl.TEXTURE7);
@@ -386,6 +411,7 @@ export class Renderer {
     gl.uniform1i(gl.getUniformLocation(this.neutralProg, "uLin"), 0);
     gl.uniform2i(gl.getUniformLocation(this.neutralProg, "uSize"), w, h);
     gl.uniform2f(gl.getUniformLocation(this.neutralProg, "vigAB"), 0, 0);
+    gl.uniform1f(gl.getUniformLocation(this.neutralProg, "uGain"), 2 ** this.exposure);
     const A = storeTexture(gl, st, p + "A", 7, gl.RGBA32F, gl.RGBA, gl.FLOAT, w, h);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, lin);
@@ -438,7 +464,7 @@ export class Renderer {
     if (!m.haveY) {
       const nc = this.neutralCache;
       const B = this._regionProfile(m.store, "m", this.frame.rgb, mw, mh, lut,
-        nc && nc.key === `${mw}x${mh}:0,0` ? nc.tex : null);
+        nc && nc.key === this._neutralKey(mw, mh, [0, 0]) ? nc.tex : null);
       lumaPassGL(gl, d, m.store, "y", B, mw, mh);
       this._dropStoreTextures(m.store, ["mlin", "mA", "mB"]);
       m.haveY = true;
