@@ -21,8 +21,8 @@ python3 sweep.py range        # 6 South Africa frames, 169 profiles: blender set
 python3 sweep.py chart        # continuous-tone chart image for shooting off the screen
 python3 sweep.py chart-pack DSC_xxxx   # the "colors" profile set on a chart shot
 python3 sweep.py extract [colors|colors_sa|tools|range]   # collect exports -> data/sweep<N>.npz
-python3 sweep.py adl          # 19 frames x sidecar ADL values 0..8 (neutral profile) + 4 copies of DSC_7100 to set
-                              #   Low / Normal / High / Extra high by hand in NX -> renders/sweep/adl (for the ADL preview)
+python3 sweep.py adl          # 19 frames x ADL Off / Low / Normal / High / Extra high (neutral profile) + 4 copies of
+                              #   DSC_7100 with the levels set by hand in NX -> renders/sweep/adl (for the ADL preview)
 ```
 
 ## How it works
@@ -45,9 +45,11 @@ of every profile.
 - The first pack (`full_v1`, 10 frames, 120 profiles) was deleted; its exports live in
   `data/sweep.npz`. Of `full` only the NEUTRAL and R-* TIFFs remain (`data/sweep2.npz`).
 - Needs the frames locally in `_local/` (see `FRAMES`, `FRAMES_V1`, `SA_FRAMES`, `DETAIL_FRAMES`).
-- `adl` (2026-11-30): Active D-Lighting for the editor's ADL preview. `adl_set` writes the sidecar value
-  (`ApplyActiveDLightingFilter` true, `ActiveDLightingFilter` v; 0 = Off and 1 = as shot are known, 2–8 are
-  probed); `camera_adl` reads the in-camera ADL from the NEF MakerNote (tag 0x0022) without exiv2. Frames:
-  `ADL_FRAMES` (11 shot with ADL Off, 5 Normal, 3 Low; clean sidecar sets only: the `renders/sa` sidecars carry
-  Brightness +0.28). The `-SET-<LEVEL>` copies of DSC_7100 get the level by hand in NX, so their sidecars give
-  the real values. Hard links, `manifest.json` lists file, frame, sidecar value and camera ADL.
+- `adl` (2026-11-30): Active D-Lighting for the editor's ADL preview. `adl_set` writes the level the way NX
+  writes it by hand: `ActiveDLightingFilter` (`ADL_LEVELS`: 0 Off, 1 as shot, 2 Low, 3 Normal, 4 High, 7 Extra
+  high — read from the `-SET-<LEVEL>` copies of DSC_7100 after the user set them in NX) and the menu state in
+  `nikon::ApplicationData`. `camera_adl` reads the in-camera ADL from the NEF MakerNote (tag 0x0022) without
+  exiv2. Frames: `ADL_FRAMES` (11 shot with ADL Off, 5 Normal, 3 Low; clean sidecar sets only: the
+  `renders/sa` sidecars carry Brightness +0.28). The first build probed values 0..8; the unneeded copies
+  (1, 5, 6, 8) were moved to `adl/_unused/`. Hard links; `manifest.json` lists file, frame, ADL value, camera ADL
+  and whether NX wrote the sidecar (`by_hand`).

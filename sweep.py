@@ -42,8 +42,8 @@ same copy's .nksc. In NX Studio all that remains is to select everything and exp
     python3 sweep.py extract range       # -> data/sweep14.npz
     python3 sweep.py chart     # continuous-tone chart for shooting off the screen -> renders/sweep/chart/hue_chart.png
     python3 sweep.py chart-pack DSC_xxxx   # the same profile set on a chart shot -> renders/sweep/chart_colors
-    python3 sweep.py adl       # Active D-Lighting: 19 frames x sidecar ADL values 0..8 with the neutral profile, plus
-                               # 4 copies of DSC_7100 to set Low / Normal / High / Extra high by hand in NX (the mapping)
+    python3 sweep.py adl       # Active D-Lighting: 19 frames x Off / Low / Normal / High / Extra high with the neutral
+                               # profile, plus 4 copies of DSC_7100 with the levels set by hand in NX (the reference)
                                # -> renders/sweep/adl (export TIFF 8 bit, sRGB, long side 1512 into adl/tif/)
 
 The first pack (10 frames, 120 profiles, full_v1) was deleted; its shrunk exports are in data/sweep.npz.
@@ -182,11 +182,20 @@ def adl_as_shot(sidecar: bytes) -> bytes:
     return re.sub(rb"(&lt;ActiveDLightingFilter&gt;)\d+(&lt;)", rb"\g<1>1\g<2>", sidecar, count=1)
 
 
+# The sidecar values of NX's Active D-Lighting menu, read from sidecars NX wrote after setting each level by hand
+# (DSC_7100-SET-*, 2026-11-30). The nikon::ApplicationData filter keeps the menu state next to them:
+# State 2 / Type 0 for Off, State 1 / Type <value> otherwise (as shot: State 1 / Type 1).
+ADL_LEVELS = {"OFF": 0, "AS_SHOT": 1, "LOW": 2, "NORMAL": 3, "HIGH": 4, "XHIGH": 7}
+
+
 def adl_set(sidecar: bytes, value: int) -> bytes:
-    """Active D-Lighting in NX set to a sidecar value: 0 = Off and 1 = as shot are known (2026-11-10, 2026-11-28);
-    the values of Low / Normal / High / Extra high are probed by the `adl` pack."""
+    """Active D-Lighting in NX set to a sidecar value (ADL_LEVELS), written the way NX writes a level set by hand:
+    the ActiveDLightingFilter field and the menu state in nikon::ApplicationData."""
     sidecar = re.sub(rb"(&lt;ApplyActiveDLightingFilter&gt;)\w+(&lt;)", rb"\g<1>true\g<2>", sidecar, count=1)
-    return re.sub(rb"(&lt;ActiveDLightingFilter&gt;)\d+(&lt;)", rb"\g<1>%d\g<2>" % value, sidecar, count=1)
+    sidecar = re.sub(rb"(&lt;ActiveDLightingFilter&gt;)\d+(&lt;)", rb"\g<1>%d\g<2>" % value, sidecar, count=1)
+    state, typ = (2, 0) if value == 0 else (1, value)
+    sidecar = re.sub(rb'(CNkvEditActiveDLighting:State"&gt;)\d+(&lt;)', rb"\g<1>%d\g<2>" % state, sidecar, count=1)
+    return re.sub(rb'(CNkvEditActiveDLighting:Type"&gt;)\d+(&lt;)', rb"\g<1>%d\g<2>" % typ, sidecar, count=1)
 
 
 def camera_adl(nef: str) -> int | None:
@@ -218,15 +227,15 @@ ADL_FRAMES = ("DSC_7100", "DSC_7030", "DSC_6969", "DSC_7072", "DSC_7181", "DSC_6
               "DSC_6755", "DSC_7155", "DSC_6995",                                    # camera Off
               "DSC_6132", "DSC_6582", "DSC_6702", "DSC_6299", "DSC_5940",            # camera Normal
               "DSC_4918", "DSC_4985", "DSC_5210")                                    # camera Low
-ADL_VALUES = tuple(range(9))
+ADL_VALUES = (0, 2, 3, 4, 7)                  # Off, Low, Normal, High, Extra high (ADL_LEVELS)
 ADL_MANUAL_FRAME = "DSC_7100"
 ADL_MANUAL = ("LOW", "NORMAL", "HIGH", "XHIGH")
 
 
 def adl_pack(folder: str = "adl") -> str:
     """Hard links of the frames, each with the neutral profile and the sidecar ADL value v (`<stem>-ADL<v>.NEF`),
-    and `<ADL_MANUAL_FRAME>-SET-<LEVEL>.NEF` copies (ADL as shot) on which the level is set by hand in NX: their
-    sidecars give the real values of the levels."""
+    and `<ADL_MANUAL_FRAME>-SET-<LEVEL>.NEF` copies on which the level was set by hand in NX: their sidecars gave
+    ADL_LEVELS, and their renders check ours (a sidecar NX already wrote is never overwritten)."""
     dest = os.path.join(ROOT, folder)
     side = os.path.join(dest, "NKSC_PARAM")
     os.makedirs(side, exist_ok=True)
@@ -241,10 +250,14 @@ def adl_pack(folder: str = "adl") -> str:
                 os.link(nef, target)
             except OSError:
                 subprocess.run(["cp", "--reflink=auto", nef, target], check=True)
-        template = open(os.path.join(os.path.dirname(nef), "NKSC_PARAM", stem + ".NEF.nksc"), "rb").read()
-        sc = adl_set(template, 1 if value is None else value)
-        open(os.path.join(side, name + ".nksc"), "wb").write(embed(sc, neutral))
-        made.append({"file": name, "frame": stem, "adl": value, "camera_adl": camera_adl(nef)})
+        out = os.path.join(side, name + ".nksc")
+        if value is not None or not os.path.exists(out):
+            template = open(os.path.join(os.path.dirname(nef), "NKSC_PARAM", stem + ".NEF.nksc"), "rb").read()
+            sc = adl_set(template, ADL_LEVELS["AS_SHOT"] if value is None else value)
+            open(out, "wb").write(embed(sc, neutral))
+        m = re.search(rb"&lt;ActiveDLightingFilter&gt;(\d+)&lt;", open(out, "rb").read())
+        made.append({"file": name, "frame": stem, "adl": int(m.group(1)), "camera_adl": camera_adl(nef),
+                     "by_hand": value is None})
 
     for stem in ADL_FRAMES:
         for v in ADL_VALUES:
