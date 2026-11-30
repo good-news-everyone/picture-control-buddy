@@ -170,7 +170,7 @@ for photographers, not engineers: plain words, few of them.
   (`recipes/landing_<key>.jpg`, 640 × 960). Hovering a slide (or, on touch screens, a first tap; a tap elsewhere
   closes it) dims it and splits it into two actions: the upper ~80 % "Compare with the real Fuji →" opens
   `recipes.html#<recipe-key>`, the lower ~20 % "Download .NP3" downloads `recipes/np3/<Recipe Name>.NP3`; under the
-  buttons the shooting tip (+0.3 EV, Active D-Lighting Low to High) in muted text; "Download all 8 (.zip)" and "Compare with the real Fuji →" to `recipes.html`;
+  buttons the shooting tip in muted text after the same two chips (+0.3 EV, ADL Low–High; soft fill); "Download all 8 (.zip)" and "Compare with the real Fuji →" to `recipes.html`;
   the slides are static markup, so a new recipe needs a slide here); "Into the camera" (save, copy to
   `NIKON/CUSTOMPC/`, load via Manage Picture Control); FAQ; the author block (a round photo of the author left of
   the heading, `landing/author.jpg` 288 px shown at 144 px / 88 px on phones; GitHub, Ko-fi); the
@@ -203,7 +203,7 @@ maintained by `np3-fit-charts/kit`), each compared with the real Fuji render on 
 
 - **Header and look:** the landing's palette (light and dark), system fonts, header (logo → landing, "← Home",
   language globe, GitHub, Ko-fi / CloudTips for Russian). Title "Eight Fuji recipes for your Nikon." on one line on
-  a desktop; the lede; the shooting tip in bold with a "+0.3" badge ("For the Fuji recipes, shoot at +0.3 EV with
+  a desktop; the lede; the shooting tip in bold after two chips "+0.3 EV" and "ADL Low–High" ("For the Fuji recipes, shoot at +0.3 EV with
   Active D-Lighting from Low to High."); "Download all 8 (.zip)"; the note "The detailed comparison is made for a
   computer."
 - **Scenes:** markers (DSC_0060, shown first), interior (DSC_0063, cropped on the right before the TV), yellows
