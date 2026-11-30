@@ -137,12 +137,12 @@ export async function runLevel8e({ browser, port, report, skip }) {
       const groups = await ev(() =>
         [...document.querySelectorAll("#panel [data-group]")].map((e) => e.dataset.group));
       report(JSON.stringify(groups) ===
-        JSON.stringify(["strength", "name", "basic", "curve", "details", "blender", "grading"]),
+        JSON.stringify(["strength", "name", "exposure", "basic", "curve", "details", "blender", "grading"]),
         `8e layout: ${groups.join(" -> ")}`);
       const openState = await ev(() =>
         [...document.querySelectorAll("#panel details.grp")].map((d) => `${d.dataset.group}:${d.open}`));
-      report(openState.filter((s) => s.endsWith(":true")).join(",") === "strength:true,basic:true",
-        `8e layout (UI-2): only Profile and Basic are open by default (${openState.join(" ")})`);
+      report(openState.filter((s) => s.endsWith(":true")).join(",") === "strength:true,exposure:true,basic:true",
+        `8e layout (UI-2): only Profile, Exposure (for preview only, hidden until a photo) and Basic are open by default (${openState.join(" ")})`);
       const prof = await ev(() => {
         const g = document.querySelector('#panel [data-group="strength"]');
         return { tag: g.tagName, open: g.open,
