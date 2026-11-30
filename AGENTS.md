@@ -38,7 +38,8 @@ WebGL) that applies and exports NP3 profiles.
   wizard, `lib/fit-app.js`, EN / RU / DE / FR via `lib/i18n-editor-*.js` + `lib/i18n-fit-*.js`),
   `picture-control-editor.html` and
   `picture-control-editor-mobile.html` (profile editor, `lib/editor-app.js`, EN / RU / DE / FR via
-  `lib/i18n-editor-*.js`); both entries
+  `lib/i18n-editor-*.js`; the starting point select, Neutral or one of the eight Fuji recipes of `recipes/recipes.json`,
+  is `lib/start-point.js`); both entries
   build on `lib/editor-core.js`
 - `data/` — committed model weights (`*_model.npz`) and small fixtures; `data/profiles/<name>/` = finished project
   profiles kept as fixtures (golden sources of `web/make_golden.py`, `sweep.py` REAL/SA_REAL, research/startbank, the

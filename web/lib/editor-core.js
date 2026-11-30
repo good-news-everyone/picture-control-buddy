@@ -57,6 +57,11 @@ export const rawErrorText = (code) => t(ERRORS[code] || code);
  *                            final or the neutral); hooks.onFrame(st) — applyEditorFrame took a new
  *                            frame (state.raw is already the new one). Both are optional; only the
  *                            desktop editor's zoom (lib/editor-zoom.js) uses them;
+ *   hooks.snapshotExtra()  — fields added to every history snapshot; hooks.applyExtra(s) — called
+ *                            with a snapshot before undo / redo restores it; hooks.onImported() —
+ *                            an NP3 import / ?np3= link replaced the control (before the history
+ *                            restarts). The profile editor's starting point (lib/start-point.js)
+ *                            keeps its baseline in the history through these three;
  *   transfer       — setupTransfer options (import on/off, the share target).
  * Resolves to the core API once the models are loaded and the renderer exists.
  */
@@ -94,7 +99,8 @@ export async function createEditorCore({ extraState = {}, statusIds = [], hooks 
     ...extraState,
     // the manual-adjustment baseline (stage 6, web/lib/baseline.js): { versionId, control }
     // — a deep copy of the selected fit version's control while the wizard's editor works
-    // against it; null in the profile editor (resets go to neutral)
+    // against it; in the profile editor the chosen Fuji recipe ({ versionId: "recipe:<key>",
+    // control, recipe: true }, lib/start-point.js) or null for the Neutral starting point
     baseline: null,
     raw: null,
     control,
@@ -211,12 +217,15 @@ export async function createEditorCore({ extraState = {}, statusIds = [], hooks 
   };
 
   // ---------- the baseline provider (stage 6) ----------
-  // One provider for every widget: the selected fit version in the wizard, the neutral
-  // defaults in the profile editor (spec/ui.md "Decisions" #2).
+  // One provider for every widget: the selected fit version in the wizard, the starting point
+  // in the profile editor — a Fuji recipe or the neutral defaults (spec/ui.md "Decisions" #2,
+  // spec/ui-pages.md "Starting point"). recipe: the baseline is a recipe (Reset also returns the
+  // strength to 100%, as the neutral reset does; a fit version keeps it).
   const NEUTRAL = neutralControl();
   function getBaseline() {
-    return state.baseline ? { control: state.baseline.control, fitted: true, versionId: state.baseline.versionId }
-                          : { control: NEUTRAL, fitted: false, versionId: null };
+    const b = state.baseline;
+    return b ? { control: b.control, fitted: !b.recipe, recipe: !!b.recipe, versionId: b.versionId }
+             : { control: NEUTRAL, fitted: false, recipe: false, versionId: null };
   }
 
   // ---------- panel ----------
@@ -228,8 +237,10 @@ export async function createEditorCore({ extraState = {}, statusIds = [], hooks 
 
   // ---------- edit history: Ctrl+Z (spec/ui-manual-mvp.md "Edit history") ----------
   const hist = createHistory({
-    snapshot: () => JSON.parse(JSON.stringify({ control: state.control, strength: state.strength })),
+    snapshot: () => JSON.parse(JSON.stringify({ control: state.control, strength: state.strength,
+                                                 ...(hooks.snapshotExtra?.() ?? {}) })),
     apply: (s) => {
+      hooks.applyExtra?.(s);                     // the starting point first: the marks compare against it
       Object.assign(state.control, s.control);   // the state.control identity is preserved
       state.strength = s.strength;
       panel.refresh();
@@ -322,7 +333,7 @@ export async function createEditorCore({ extraState = {}, statusIds = [], hooks 
 
   // ---------- NP3 import/export/share ----------
   transfer = setupTransfer({ state, panel, renderCurrent, setStatus,
-    onReset: () => { hist.clear(); hist.push(); },   // an NP3 import resets the edit history
+    onReset: () => { hooks.onImported?.(); hist.clear(); hist.push(); },   // an NP3 import resets the edit history
     softDisable: isMobile, shareExport: isMobile,
     onBlocked: isMobile ? (kind, payload) => mobile?.onBlocked?.(kind, payload) : null,
     ...transferOpts });

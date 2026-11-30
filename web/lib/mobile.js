@@ -8,9 +8,9 @@
 // M2 added: blocked taps (name / clipboard link), keyboard visibility, the picker `accept` switch.
 // M3 added: the curve chart over the photo (+ Done), the modified dots, the 20-point toast. The
 // landscape layout is CSS only (mobile.css), the rotation keeps everything in this file.
-import { t, applyI18n } from "./i18n.js";
+import { t, applyI18n, i18nSet } from "./i18n.js";
 import { ICONS } from "./icons.js";
-import { newProfile, COLORS, ZONES } from "./np3.js";
+import { GROUP_KEYS, changedKeys } from "./baseline.js";
 import { horizontalDrag } from "./touch.js";
 
 const app = window.__np3app;
@@ -155,23 +155,15 @@ curveChart.addEventListener("pointerdown", (e) => e.stopPropagation());
 }
 
 // ---------- modified dots ----------
-// A dot under the label of a tool whose fields differ from the neutral, built the way panels.js
-// resetAll builds it (newProfile() with zeroed blender and grading). Profile: strength != 100,
-// its name and comment do not count. Curve: control.curve !== null. Recomputed after every
-// finished action (the history's onChange fires on every push, undo and clear) and on every refresh.
+// A dot under the label of a tool whose fields differ from the baseline the panel's Reset returns
+// to: the starting point (Neutral — the NP3 defaults — or the chosen Fuji recipe, lib/start-point.js).
+// Profile: strength != 100, its name and comment do not count. Recomputed after every finished
+// action (the history's onChange fires on every push, undo and clear) and on every refresh.
 function modified() {
-  const c = state.control, n = newProfile();
-  for (const k of COLORS) n.blender[k] = [0, 0, 0];
-  for (const z of ZONES) n.grade[z] = [0, 0, 0];
-  const differs = (keys) => keys.some((k) => c[k] !== n[k]);
-  const arrDiffers = (a, b) => a.some((v, i) => v !== b[i]);
+  const diff = changedKeys(state.control, app.getBaseline().control);
   const out = new Set();
   if (state.strength !== 100) out.add("strength");
-  if (differs(["saturation", "contrast", "highlights", "shadows", "white", "black"])) out.add("basic");
-  if (c.curve !== null) out.add("curve");
-  if (differs(["sharpening", "mid_sharpening", "clarity"])) out.add("details");
-  if (COLORS.some((k) => arrDiffers(c.blender[k], n.blender[k]))) out.add("blender");
-  if (ZONES.some((z) => arrDiffers(c.grade[z], n.grade[z])) || differs(["blending", "balance"])) out.add("grading");
+  for (const [k, keys] of Object.entries(GROUP_KEYS)) if (keys.some((f) => diff.has(f))) out.add(k);
   return out;
 }
 function updateDots() {
@@ -205,6 +197,11 @@ const confirmDlg = $("confirm-reset");
 let resetPromise = null;
 function askReset() {
   if (resetPromise) return resetPromise;
+  // the text names where Reset goes: neutral, or the Fuji recipe chosen as the starting point
+  const recipe = app.startPoint?.current();
+  const msg = $("confirm-msg");
+  if (recipe) i18nSet(msg, "text", "All settings return to the {name} recipe. The name is kept. You can undo it.", { name: recipe.name });
+  else { delete msg.dataset.i18nVars; i18nSet(msg, "text", "All settings return to neutral. The name is kept. You can undo it."); }
   resetPromise = new Promise((resolve) => {
     confirmDlg.returnValue = "";
     const done = () => {

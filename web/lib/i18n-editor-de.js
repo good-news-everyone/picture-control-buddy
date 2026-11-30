@@ -131,4 +131,10 @@ export default {
   "Wheel — zoom, drag — pan, double click — 100% / fit, Z — 100%, 0 — fit": "Mausrad – zoomen, Ziehen – verschieben, Doppelklick – 100 % / einpassen, Z – 100 %, 0 – einpassen",
   "Picture Control Buddy — home page": "Picture Control Buddy — zur Startseite",
   "Hotkeys": "Tastenkürzel",
+  // the starting point (lib/start-point.js)
+  "Starting point": "Ausgangspunkt",
+  "Neutral": "Neutral",
+  "Fuji X100V recipes": "Fuji-X100V-Rezepte",
+  "Starting point: {name}": "Ausgangspunkt: {name}",
+  "All settings return to the {name} recipe. The name is kept. You can undo it.": "Alle Einstellungen werden auf das Rezept {name} zurückgesetzt. Der Name bleibt. Das lässt sich rückgängig machen.",
 };
