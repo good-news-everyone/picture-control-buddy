@@ -125,5 +125,6 @@ export default {
   "{recipe} on the Nikon Zf": "{recipe} на Nikon Zf",
   "The author": "Автор",
   "Download .NP3": "Скачать .NP3",
-  "For the Fuji recipes, shoot at +0.3 EV with Active D-Lighting from Low to High.": "С рецептами Fuji оптимально снимать с экспокоррекцией +0,3 EV и Active D-Lighting от Low до High.",
+  "Exposure compensation +0.3 EV": "Экспокоррекция +0,3 EV",
+  "Active D-Lighting: Low to High": "Active D-Lighting: от Low до High",
 };

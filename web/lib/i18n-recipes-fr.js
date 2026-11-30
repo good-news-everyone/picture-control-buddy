@@ -48,5 +48,6 @@ export default {
   "{recipe} on the Fujifilm X100V": "{recipe} sur le Fujifilm X100V",
   "{recipe} on the Nikon Zf": "{recipe} sur le Nikon Zf",
   "← Home": "← Accueil",
-  "For the Fuji recipes, shoot at +0.3 EV with Active D-Lighting from Low to High.": "Avec les recettes Fuji, photographiez de préférence à +0,3 EV, avec l’Active D-Lighting entre Low et High.",
+  "Exposure compensation +0.3 EV": "Correction d’exposition +0,3 EV",
+  "Active D-Lighting: Low to High": "Active D-Lighting : de Low à High",
 };
