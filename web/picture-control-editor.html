@@ -33,12 +33,12 @@
   /* Files */
   #status { margin-top: 8px; min-height: 1.2em; }
 
-  /* The middle column: the photo strip over the viewer (spec/ui-pages.md "Photo strip"; the look of
-     the wizard's pair strip, lib/photo-strip.js builds the tiles) */
+  /* The middle column: the viewer over the photo strip (spec/ui-pages.md "Photo strip"; the tiles of
+     the wizard's pair strip, lib/photo-strip.js builds them): a dark film strip along the bottom */
   #center { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100vh; }
-  #strip { flex: none; display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start;
-    margin: 8px 14px 0; padding: 6px; border: 1px dashed transparent; border-radius: 6px; }
-  #strip.over { border-color: var(--accent); }
+  #strip { flex: none; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    min-height: 96px; padding: 10px 14px; background: var(--strip); border-top: 1px solid var(--line); }
+  #strip.over { outline: 1px dashed var(--accent); outline-offset: -4px; }
   .ph-th { position: relative; border: 2px solid var(--line); border-radius: 4px; cursor: pointer;
     line-height: 0; background: #000; min-width: 48px; min-height: 48px; }
   .ph-th.selected { border-color: var(--accent); }
@@ -206,8 +206,6 @@
 </aside>
 
 <div id="center">
-<!-- the photo strip (spec/ui-pages.md "Photo strip"): the tiles and the + tile, a RAW drop zone -->
-<div id="strip" aria-label="Photos" data-i18n-aria="Photos"></div>
 <main id="view" tabindex="-1">
   <button type="button" id="empty-drop"><span data-i18n="Drop up to {n} NEF or DNG files" data-i18n-vars='{"n":6}'>Drop up to 6 NEF or DNG files</span><br><span data-i18n="or click to choose">or click to choose</span></button>
   <canvas id="c" width="16" height="16"></canvas>
@@ -228,6 +226,8 @@
     Approximate calculation in the browser — not an exact NX Studio render.</div>
   <div id="ba-slot"></div>
 </main>
+<!-- the photo strip along the bottom (spec/ui-pages.md "Photo strip"): the tiles and the + tile, a RAW drop zone -->
+<div id="strip" aria-label="Photos" data-i18n-aria="Photos"></div>
 </div>
 
 <aside id="panel">

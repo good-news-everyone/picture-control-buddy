@@ -2125,7 +2125,10 @@ export async function runLevel8({ browser, port, report, skip }) {
           const r = (id) => document.getElementById(id).getBoundingClientRect();
           const strip = r("cmp-strip"), refit = r("cmp-refit"), man = r("cmp-manual"), dl = r("cmp-download"),
                 side = r("cmp-sidepanel"), cov = r("cmp-coverage");
-          return { right: refit.left >= strip.right - 1, top: refit.top < r("cmp-bar").top,
+          // the strip and Refit along the bottom, under the caption; the modes / strength bar stays on top
+          return { right: refit.left >= strip.right - 1,
+                   top: r("cmp-bar").bottom <= r("cmp-box").top + 1 && strip.top >= r("cmp-caption").bottom - 1
+                     && refit.top >= r("cmp-caption").bottom - 1 && refit.bottom <= innerHeight + 1,
                    square: Math.abs(refit.width - refit.height) <= 1 && refit.width >= 60 && refit.width <= 110,
                    bottom: side.left <= 1 && side.width >= 250 && side.width <= 270 && side.right <= r("cmp-box").left
                      && side.top <= 1 && side.bottom >= innerHeight - 1

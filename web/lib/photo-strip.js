@@ -1,6 +1,6 @@
 // The photo strip of the desktop profile editor (spec/ui-pages.md "Photo strip"), modelled on the
-// wizard's pair strip (lib/compare-view.js): a row of up to MAX_PHOTOS RAW thumbnails above the
-// viewer. A click shows a photo, × removes it, the "+ RAW" tile opens the picker; RAWs dropped
+// wizard's pair strip (lib/compare-view.js): a row of up to MAX_PHOTOS RAW thumbnails along the
+// bottom of the viewer. A click shows a photo, × removes it, the "+ RAW" tile opens the picker; RAWs dropped
 // anywhere on the page land here (lib/editor-app.js routes them). One profile for every photo: a
 // switch keeps the profile, the strength and the edit history (applyEditorFrame keepHistory).
 //
