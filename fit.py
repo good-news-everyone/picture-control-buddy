@@ -24,7 +24,7 @@ NG = 6
 NC = len(XS)
 SMOOTH = 0.3
 RIDGE = 0.012
-LIMIT = 60.0        # sweeps measured the response up to ±60; beyond that is extrapolation
+LIMIT = 100.0       # the full slider range: the range pack (sweep.py range) measured the blender and zone chroma to ±100
 WHITE = 30.0        # the chart sheet does not reach white: the curve end is pinned to 1
 
 NEIGHBOURS = 4      # photo pixel -> patch weights in nearest()
@@ -87,28 +87,55 @@ def residual(x, R, tlab, mask, curve_last, anchor):
 
 def lm(fn, x, iters=60, info: dict | None = None):
     """Levenberg–Marquardt with a numerical jacobian and bounds on blender/grade. info, if given,
-    receives run: the number of accepted outer iterations."""
+    receives run: the number of accepted outer iterations.
+
+    The curve entries x[NB+NG:NB+NG+NC] (black level and increments, used as |c| by knots) are a
+    non-negative block with an active set at zero: folded to |c| once at the start, a central
+    difference whose lower point would cross zero starts at zero instead, an entry at zero whose
+    gradient points below zero is left out of that iteration's solve, and a step is clipped at zero.
+    With plain |c| the central difference at c ~ 0 is zero, so an increment that reached zero never
+    left it: on the chart sheets the zero and zones starts stopped at cost 47.8 / 48.6 with crushed
+    shadows while every start, finished profiles included, reaches 36.6 this way (photo fits are
+    unchanged within 0.25% of cost; research/startbank/README.md).
+    """
     lam = 1e-2
     run = 0
+    x = np.array(x, dtype=np.float64)
+    cs = np.arange(NB + NG, min(NB + NG + NC, len(x)))
+    x[cs] = np.abs(x[cs])
     r = fn(x)
     cost = r @ r
     steps = np.r_[np.full(NB + NG, 1.0), np.full(NC, 2e-3), np.full(len(x) - NB - NG - NC, 1.0)]   # tail: other sliders
     for _ in range(iters):
         J = np.empty((len(r), len(x)))
         for i in range(len(x)):
-            e = np.zeros(len(x))
-            e[i] = steps[i]
-            J[:, i] = (fn(x + e) - fn(x - e)) / (2 * steps[i])
+            h = steps[i]
+            xp, xm = x.copy(), x.copy()
+            xp[i] = x[i] + h
+            if NB + NG <= i < NB + NG + NC and x[i] < h:     # the curve block: the lower point at zero
+                xm[i] = 0.0
+                J[:, i] = (fn(xp) - fn(xm)) / (x[i] + h)
+            else:
+                xm[i] = x[i] - h
+                J[:, i] = (fn(xp) - fn(xm)) / (2 * h)
         A, g = J.T @ J, J.T @ r
+        free = np.ones(len(x), bool)
+        free[cs] = ~((x[cs] <= 0) & (g[cs] > 0))           # at zero and pushed below it: frozen
         for _ in range(12):
             # lower bound on the diagonal: on flat curve segments the jacobian is zero and the step blew up
-            d = np.linalg.solve(A + lam * np.diag(np.maximum(np.diag(A), 1e-4 * np.diag(A).max())), -g)
+            M_ = A + lam * np.diag(np.maximum(np.diag(A), 1e-4 * np.diag(A).max()))
+            if free.all():
+                d = np.linalg.solve(M_, -g)
+            else:
+                d = np.zeros(len(x))
+                d[free] = np.linalg.solve(M_[np.ix_(free, free)], -g[free])
             y = x + d
             y[:NB] = np.clip(y[:NB], -LIMIT, LIMIT)
             n = np.hypot(y[NB:NB + NG:2], y[NB + 1:NB + NG:2])
             s = np.minimum(1, LIMIT / np.maximum(n, 1e-9))
             y[NB:NB + NG:2] *= s
             y[NB + 1:NB + NG:2] *= s
+            y[cs] = np.maximum(y[cs], 0)
             r2 = fn(y)
             if r2 @ r2 < cost:
                 x, r, cost = y, r2, r2 @ r2

@@ -17,7 +17,7 @@ self.onmessage = (e) => {
         px: new Pixels(model, p.rgb),
         cpx: p.crgb ? new Pixels(model, p.crgb) : null,
       }));
-      fn = makeResidual(qs);
+      fn = makeResidual(qs, m.white ?? 1);
       anchorGen = -1;
       self.postMessage({ type: "ready" });
     } else if (m.type === "col") {

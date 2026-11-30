@@ -37,6 +37,9 @@ same copy's .nksc. In NX Studio all that remains is to select everything and exp
     python3 sweep.py extract zones7      # -> data/sweep12.npz
     python3 sweep.py zones8    # the zones2 frames, 489 profiles: high zone chroma over the Blending x Balance grid
     python3 sweep.py extract zones8      # -> data/sweep13.npz
+    python3 sweep.py range     # the 6 South Africa frames, 169 profiles: the blender beyond +-60 (sets A/B at 80/100, every
+                               # color alone at +-100), zone grading chroma 60/80/100 on eight hues, random recipes up to +-100
+    python3 sweep.py extract range       # -> data/sweep14.npz
     python3 sweep.py chart     # continuous-tone chart for shooting off the screen -> renders/sweep/chart/hue_chart.png
     python3 sweep.py chart-pack DSC_xxxx   # the same profile set on a chart shot -> renders/sweep/chart_colors
 
@@ -94,7 +97,8 @@ DATA = {"full": os.path.join(HERE, "data", "sweep2.npz"), "colors": os.path.join
         "zones5": os.path.join(HERE, "data", "sweep10.npz"),
         "zones6": os.path.join(HERE, "data", "sweep11.npz"),
         "zones7": os.path.join(HERE, "data", "sweep12.npz"),
-        "zones8": os.path.join(HERE, "data", "sweep13.npz")}
+        "zones8": os.path.join(HERE, "data", "sweep13.npz"),
+        "range": os.path.join(HERE, "data", "sweep14.npz")}
 TONE = ("contrast", "highlights", "shadows", "white", "black")   # incompatible with a curve in NP3
 TOOL_LEVELS = (25, 50, 100)
 TOOLS_RANDOM = 30
@@ -127,6 +131,12 @@ SA_DIR = os.path.join(HERE, "renders", "dev_sa")
 STRONG = ("blue", "cyan", "orange", "red")
 SA_REAL = ("lr_test_kc0.5_flat", "lr_test_p0.5_off")
 DETAIL_FRAMES = ("DSC_6456", "DSC_6000", "DSC_5058", "DSC_5029")
+# Full slider range (2026-11-27): the fit was limited to +-60 (fit.LIMIT) because probes stopped there; the +-100 check
+# of colors_sa showed NX is nonlinear past it (blue chroma -100: NX -23..-32, the linear model -17..-23).
+RANGE_LEVELS = (80, 100)          # set probes beyond LEVELS; 20/40/60 of the same frames are in data/sweep5.npz
+RANGE_GRADE_CHROMA = (60, 80, 100)
+RANGE_RANDOM = 24
+SEED14 = 20261201
 ESCAPED_NL = b"&#xA;"
 O_CURVE_MARK = 0x3E       # NX puts 2 into ExportData if there is a curve; in CustomData and in the NP3 file it is 0
 
@@ -189,8 +199,11 @@ def np3_of(sidecar: bytes) -> bytes:
     return base64.b64decode(m.group(1).replace(ESCAPED_NL, b""))
 
 
-def pack(folder: str, frames: list[str], profiles: list[tuple[str, bytes]]) -> str:
-    """NEF copies and sidecars. A copy takes space only if the file system cannot reflink."""
+def pack(folder: str, frames: list[str], profiles: list[tuple[str, bytes]], link: bool = False) -> str:
+    """NEF copies and sidecars. A copy takes space only if the file system cannot reflink.
+
+    link: hard links instead of copies (no space, instant; NX only reads the NEF and writes the sidecar),
+    falling back to a copy; NEFs already in place are kept, so an interrupted pack resumes."""
     dest = os.path.join(ROOT, folder)
     side = os.path.join(dest, "NKSC_PARAM")
     os.makedirs(side, exist_ok=True)
@@ -200,7 +213,16 @@ def pack(folder: str, frames: list[str], profiles: list[tuple[str, bytes]]) -> s
         template = open(os.path.join(os.path.dirname(nef), "NKSC_PARAM", stem + ".NEF.nksc"), "rb").read()
         for tag, data in profiles:
             name = f"{stem}-{tag}.NEF"
-            subprocess.run(["cp", "--reflink=auto", nef, os.path.join(dest, name)], check=True)
+            target = os.path.join(dest, name)
+            if link and os.path.exists(target):
+                pass
+            elif link:
+                try:
+                    os.link(nef, target)
+                except OSError:
+                    subprocess.run(["cp", "--reflink=auto", nef, target], check=True)
+            else:
+                subprocess.run(["cp", "--reflink=auto", nef, target], check=True)
             open(os.path.join(side, name + ".nksc"), "wb").write(embed(adl_as_shot(template), data))
             made.append({"file": name, "frame": stem, "profile": tag})
     json.dump(made, open(os.path.join(dest, "manifest.json"), "w"), ensure_ascii=False, indent=1)
@@ -421,6 +443,46 @@ def colors_sa() -> list[tuple[str, bytes]]:
                 out.append(control(f"S{c[:3].upper()}{attr[:2].upper()}{'P' if sign > 0 else 'M'}", {c: tuple(v)}))
     for i, name in enumerate(SA_REAL):
         out.append((f"R-{i}", open(strength.locate(name)[0], "rb").read()))
+    return out
+
+
+def full_range() -> list[tuple[str, bytes]]:
+    """Probes past +-60 for a model of the whole slider range.
+
+    Sets A/B at 80 and 100 continue the 20/40/60 set probes of colors_sa on the same frames (the per-unit
+    response is learned per level, so the nonlinearity past 60 becomes visible); every color alone at +-100
+    (prefix X; colors_sa had only blue/cyan/orange/red chroma and brightness as S*) for the shares at the
+    extreme; zone grading chroma 60/80/100 on eight hues at Blending 50 / Balance 0 (the color probes stop at
+    40, zones8 has 80 only on the grid hues); random recipes with sliders up to +-100 are validation.
+    """
+    def control(tag: str, blender=None, grade=None) -> tuple[str, bytes]:
+        return tag, np3.serialize(MP.neutral("NPF-" + tag, blender=blender or {}, grade=grade or {}))
+
+    out = [control("NEUTRAL")]
+    for attr in MP.ATTR:
+        for v in RANGE_LEVELS:
+            for sign, s in ((1, "P"), (-1, "M")):
+                for label, members in (("A", MP.SET_A), ("B", MP.SET_B)):
+                    out.append(control(f"{attr[:2].upper()}{s}{v}{label}", MP.blender(members, attr, sign * v)))
+    for c in np3.COLORS:
+        for attr in MP.ATTR:
+            for sign in (1, -1):
+                v = [0, 0, 0]
+                v[MP.ATTR.index(attr)] = sign * 100
+                out.append(control(f"X{c[:3].upper()}{attr[:2].upper()}{'P' if sign > 0 else 'M'}", {c: tuple(v)}))
+    for zone, z in np3.ZONE_TAG.items():
+        for hue in GRADE_HUES3:
+            for chroma in RANGE_GRADE_CHROMA:
+                out.append(control(f"G{z}{hue}-{chroma}", grade={zone: (hue, chroma, 0)}))
+    rng = random.Random(SEED14)
+    for i in range(RANGE_RANDOM):
+        blend = {}
+        for c in rng.sample(np3.COLORS, rng.randint(2, 5)):
+            blend[c] = tuple(rng.choice((-1, 1)) * rng.randint(40, 100) if rng.random() < 0.6 else rng.randint(-30, 30)
+                             for _ in range(3))
+        grade = {zone: (rng.randrange(0, 360, 15), rng.randint(30, 100), 0)
+                 for zone in rng.sample(list(np3.ZONE_TAG), rng.randint(0, 2))}
+        out.append(control(f"V-{i}", blend, grade))
     return out
 
 
@@ -946,6 +1008,8 @@ def main():
         print(pack("zones7", list(ZONES2_FRAMES), zones7()))
     elif sys.argv[1:] == ["zones8"]:
         print(pack("zones8", list(ZONES2_FRAMES), zones8()))
+    elif sys.argv[1:] == ["range"]:
+        print(pack("range", list(SA_FRAMES), full_range(), link=True))
     elif sys.argv[1:] == ["detail"]:
         print(pack("detail", list(DETAIL_FRAMES), detail()))
     elif sys.argv[1:] == ["chart"]:

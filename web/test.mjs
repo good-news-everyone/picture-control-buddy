@@ -14,6 +14,8 @@
 // Fixtures and tolerances: web/golden/ (web/make_golden.py), levels and rules: spec/web-tests.md.
 import http from "node:http";
 import { readFile, readdir } from "node:fs/promises";
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -146,9 +148,14 @@ if (PAGE_LEVELS.some(selected) || ["1c", "8", "8b", "8e", "9m"].some(selected)) 
   // budget throttling is off, so both minimums are lowered.
   // The browser language is pinned to English: the editor pages pick a translation from
   // navigator.languages (lib/i18n.js initLang), and the levels assert the English strings.
+  // Downloads (Download NP3, Export, the recipes' .NP3 and zip) land in a temporary folder that is removed when the
+  // run ends — never in the user's Downloads folder (hundreds of NP3 files per full run otherwise).
+  const downloads = mkdtempSync(path.join(os.tmpdir(), "np3-fit-test-downloads-"));
+  const dropDownloads = () => { try { rmSync(downloads, { recursive: true, force: true }); } catch { /* best effort */ } };
+  process.on("exit", dropDownloads);
   const browser = BROWSER === "chrome"
     ? await puppeteer.launch({ browser: "chrome", executablePath: process.env.CHROME, headless: true,
-        protocolTimeout: 900000,
+        protocolTimeout: 900000, downloadBehavior: { policy: "allow", downloadPath: downloads },
         args: ["--no-sandbox", "--lang=en-US", "--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--ignore-gpu-blocklist",
                "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
                "--disable-backgrounding-occluded-windows"] })
@@ -159,6 +166,13 @@ if (PAGE_LEVELS.some(selected) || ["1c", "8", "8b", "8e", "9m"].some(selected)) 
                                              "dom.min_background_timeout_value_without_budget_throttling": 4,
                                              "dom.timeout.enable_budget_timer_throttling": false,
                                              "intl.accept_languages": "en-US, en",
+                                             // downloads: straight into the temporary folder, no dialog
+                                             "browser.download.folderList": 2,
+                                             "browser.download.dir": downloads,
+                                             "browser.download.useDownloadDir": true,
+                                             "browser.download.always_ask_before_handling_new_types": false,
+                                             "browser.download.manager.showWhenStarting": false,
+                                             "browser.helperApps.neverAsk.saveToDisk": "application/octet-stream,application/zip",
                                            } });
   // newPage from parallel tasks serially (BiDi)
   let newPageChain = Promise.resolve();
@@ -329,6 +343,7 @@ if (PAGE_LEVELS.some(selected) || ["1c", "8", "8b", "8e", "9m"].some(selected)) 
       await runPool(tasks, 4, (fn) => fn());
     } finally {
       await browser.close();
+      dropDownloads();
       server.close();
     }
   })();

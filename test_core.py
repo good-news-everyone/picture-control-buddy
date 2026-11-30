@@ -226,6 +226,28 @@ def test_lm_flat_curve():
     check(np.max(np.abs(x[:head] - target)) < 1e-2, "lm head parameters recovered")
 
 
+
+def test_lm_curve_leaves_zero():
+    """Regression (research/startbank, 2026-11-27): the curve enters through knots = cumsum(|c|);
+    with a plain central difference an increment (or the black level) at zero has a zero jacobian
+    column and never leaves zero. lm keeps the curve block non-negative with an active set, so a
+    zero increment the target needs is recovered and one the target wants below zero stays at 0."""
+    head = fit.NB + fit.NG
+    true = np.r_[0.02, np.full(fit.NC - 1, 0.05)]          # black 0.02, increments 0.05
+    true[5] = 0.0                                           # a flat segment: the bound is active
+
+    def fn(v):
+        return np.r_[v[:head], fit.knots(v[head:]) - np.cumsum(true)]
+
+    x0 = np.r_[np.zeros(head), np.full(fit.NC, 0.05)]
+    x0[0 + head] = 0.0                                      # black level at zero
+    x0[3 + head] = 0.0                                      # an increment at zero
+    x, cost = fit.lm(fn, x0, iters=40)
+    c = x[head:]
+    check(cost < 1e-8, f"lm curve block converges from zero entries (cost {cost:.2e})")
+    check(abs(c[0] - 0.02) < 1e-4 and abs(c[3] - 0.05) < 1e-4, "lm black level and increment leave zero")
+    check(np.all(c >= 0) and abs(c[5]) < 1e-6, "lm curve block stays non-negative, the flat segment at zero")
+
 def main():
     for name, fn in sorted({k: v for k, v in globals().items() if k.startswith("test_")}.items()):
         fn()

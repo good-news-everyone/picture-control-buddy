@@ -6,6 +6,8 @@
 
 ## Proposed, no decision yet
 
+**Fit engine follow-ups (2026-11-27).** The local-minimum research and the white point are done (spec/decisions.md: the curve block with an active set; the white point from the frames). Re-fitting the chart profile (`x100v_cc_chart_v2`, step 7 of the -c 0 retraining) is unblocked, `--chart --from` is no longer needed for it. To check with NX renders: a `whites-235` profile with the measured white against the pin to 1 on held-out frames (all numbers so far are the model's prediction).
+
 **Interface after the fit-engine research (2026-11-24): agreed, deferred.** Primary frame weight,
 effective tone curve, flat-region error in the report, an optional flat-region weight in the fit, a check
 frame instead of a "harmful frame" flag. Details and numbers: [ui.md](ui.md) "Planned, not implemented".

@@ -1,4 +1,4 @@
-# Pages: landing, fitting wizard, profile editor
+# Pages: landing, Fuji recipes, fitting wizard, profile editor
 
 Decision 2026-11-20 (user). Status: specification, not implemented. Supersedes the single-page layout where `web/index.html` hosted both the fitting flow and the standalone editor, and the page names of [ui-mobile.md](ui-mobile.md) (`index.html` / `mobile.html`).
 
@@ -9,6 +9,7 @@ Fitting a profile to JPEG targets and editing an NP3 on a RAW are **different fl
 | Page | Flow | Devices | Router |
 |---|---|---|---|
 | `web/index.html` | **Landing**: what the tools do, with real samples; leads to the wizard or the editor. EN / RU / DE / FR | any | forwards legacy `?np3=` links (below) |
+| `web/recipes.html` | **Fuji recipes**: the ready-made Fuji X100V recipe profiles for the Zf, compared with Fuji renders; downloads. EN / RU / DE / FR | desktop first, works on phones | none |
 | `web/picture-control-jpg-fit.html` | **Fitting wizard**: [ui.md](ui.md) steps 1 → 2 → 3.1 → 3.2 (Start, Compare, manual adjustment with the report, More frames), versions, NP3 export | desktop only | none |
 | `web/picture-control-editor.html` | **Profile editor, desktop**: open a RAW, import/edit/export/share an NP3 | desktop, laptop, tablet | `view-route.js` → mobile on phones |
 | `web/picture-control-editor-mobile.html` | **Profile editor, mobile**: the same editor in the [ui-mobile.md](ui-mobile.md) layout | phones | `view-route.js` → desktop elsewhere |
@@ -117,13 +118,27 @@ Decided 2026-11-20. The editor pages speak the landing's languages: English, Rus
 Decided 2026-11-20 (supersedes the "title and two links" stage of the same day). A one-page landing
 for photographers, not engineers: plain words, few of them.
 
-- **Sections:** hero (headline, the two entry CTAs, a neutral / profile before-after curtain);
+- **Sections:** hero (headline, the two entry CTAs, under them the text link "…or just take the free
+  Fuji recipes ↓" to `#recipes`, a neutral / profile before-after curtain);
   "From your edits" (three steps and a frame picker: the source NEF, then a curtain NEF + NP3 vs the
   target JPEG with the frame's dE2000 from the wizard report); "By hand" (a carousel of real editor
-  screenshots, desktop and phone, and the four tool groups); "Into the camera" (save, copy to
-  `NIKON/CUSTOMPC/`, load via Manage Picture Control); FAQ; the author block (GitHub, Ko-fi); the
+  screenshots, desktop and phone, and the four tool groups); "Fuji recipes" (`#recipes`, decided
+  2026-11-30: "Eight Fuji looks, ready for your Nikon."; a horizontal carousel like the screenshot one — previous /
+  next, dots, ←/→ — with one portrait slide per recipe: the NX Studio render of one extra frame (`renders/sa/DSC_6972.NEF`,
+  colourful houses, Nikon only, no Fuji pair: the comparisons live on the recipes page) with that recipe
+  (`recipes/landing_<key>.jpg`, 640 × 960). Hovering a slide (or, on touch screens, a first tap; a tap elsewhere
+  closes it) dims it and splits it into two actions: the upper ~80 % "Compare with the real Fuji →" opens
+  `recipes.html#<recipe-key>`, the lower ~20 % "Download .NP3" downloads `recipes/np3/<Recipe Name>.NP3`; "Download all 8 (.zip)" and "Compare with the real Fuji →" to `recipes.html`;
+  the slides are static markup, so a new recipe needs a slide here); "Into the camera" (save, copy to
+  `NIKON/CUSTOMPC/`, load via Manage Picture Control); FAQ; the author block (a round photo of the author left of
+  the heading, `landing/author.jpg` 288 px shown at 144 px / 88 px on phones; GitHub, Ko-fi); the
   trademark notice.
-- **Entry links:** `#to-fit` → `picture-control-jpg-fit.html`, `#to-editor` → `picture-control-editor.html`.
+- **Entry links:** `#to-fit` → `picture-control-jpg-fit.html`, `#to-editor` → `picture-control-editor.html`,
+  `#to-recipes` → `#recipes`, `#to-recipes-page` → `recipes.html`, `#recipes-zip` → the archive. The header has a
+  "Fuji recipes" section link. The legal footer adds the Fujifilm trademark line.
+- **Camera name:** "Zf", without a space, on all pages (decided 2026-11-30).
+- **Rhythm** (decided 2026-11-30): no small accent label (kicker) above the section headings; sections 56 px apart
+  (top and bottom padding), 32 px between a section's intro and its content.
 - **Wording:** "NEF", not "RAW"; "any NEF" carries a footnote that High Efficiency NEFs (HE / HE★)
   must be converted to DNG without JPEG XL first.
 - **Samples:** `web/landing/` (600×900 frames, editor screenshots). They come from one wizard fit
@@ -137,6 +152,56 @@ for photographers, not engineers: plain words, few of them.
   applied (no English flash). Numbers follow the language (2.1 / 2,1).
 - **Weight:** no model download, no WASM, no workers, no third-party requests (system fonts only).
 - The invisible legacy `?np3=` forward above runs first, before anything renders.
+
+## Fuji recipes (`recipes.html`)
+
+Decided 2026-11-30 (mockup reviewed with the user; project doc "landing-fuji-recipes-plan"). A separate page, not a
+landing section: the eight Fuji X100V recipe profiles fitted for the Nikon Zf (`np3-fit/out/fuji_recipes`,
+maintained by `np3-fit-charts/kit`), each compared with the real Fuji render on the same scenes.
+
+- **Header and look:** the landing's palette (light and dark), system fonts, header (logo → landing, "← Home",
+  language globe, GitHub, Ko-fi / CloudTips for Russian). Title "Eight Fuji recipes for your Nikon." on one line on
+  a desktop; the lede; "Download all 8 (.zip)"; the note "The detailed comparison is made for a computer."
+- **Scenes:** markers (DSC_0060, shown first), interior (DSC_0063, cropped on the right before the TV), yellows
+  (DSC_0075); a segmented switch, no heading. The record covers scene (DSC_0062) is not used: copyrighted
+  cover art. Portraits may come later.
+- **Recipe carousel:** one card per recipe in alphabetical order (Nikon render of the scene, name, frame mean
+  dE2000 from the kit report): ≈ 3.4 cards visible, scroll-snap, round previous / next buttons, ←/→; 1.3 cards on
+  phones. The selected card has the accent outline; `#<recipe-key>` (e.g. `#classic-chrome`) selects a recipe and
+  follows the selection.
+- **Comparison block:** the recipe name, "Scene “…”. Left: the real Fuji. Right: a Nikon with <Recipe>.NP3.",
+  Fujifilm X100V | Nikon Zf + NP3 side by side (stacked below 700 px). The Nikon frame is warped into the Fuji frame
+  by the kit geometry, so one position is the same spot in both.
+- **Eyedropper:** a square region, 2 % of the frame area by default, the wheel over a frame changes it in 0.25 %
+  steps between 1 % and 3 %. A click or a press and drag (mouse, pen) on either frame moves it on both; on touch a
+  tap moves it and a swipe scrolls. Each scene opens with a preset region (`recipes.json`; a matched spot: the
+  apple, the tiles, the yellow board). No preset chips, no
+  size control, no label.
+- **Loupe:** both regions magnified, two mean-colour swatches (mean of linear RGB over the matched pixels, kit
+  `valid` mask), "Fuji · L n" / "Nikon · L n", ΔE2000 between the two means (the number only), one line of words
+  ("Here the Nikon is slightly darker, less saturated, redder." — thresholds ΔL 1, ΔC 1.5, Δa/Δb 1.5; "less
+  yellow" instead of "bluer" when the Fuji colour is yellow, b* > 15) and, when under 60 % of the region is matched,
+  "Part of the region could not be matched…". The line has two lines reserved: the block keeps its height on every
+  click. No "mixed colours" warning, no explanation paragraph.
+- **Scale:** four equal zones — indistinguishable 0–1, almost indistinguishable 1–2.5, visible side by side
+  2.5–5, noticeable at once > 5 (drawn to 8); the marker moves linearly inside its zone; the zone of the shown
+  (rounded) value is bold. Reason for the bounds: about 1 ΔE2000 is noticeable on flat swatches side by side.
+- **Downloads:** "Download <Recipe>.NP3" (primary) and the text link "Open in the editor →"
+  (`picture-control-editor.html?np3=…`, see "Share links") at the bottom of the block; "How they were made and how
+  to install them on a Nikon" (collapsible: the Fuji settings, Zf with Active D-Lighting off, other EXPEED 7 bodies
+  unchecked, install steps and the PICCON01.NP3 renaming fallback); the trademark footer (Fujifilm and Nikon).
+- **Spacing:** one 16 px step between the blocks and inside the comparison block.
+- **Copy:** Russian in the author's first person, "ты" to the reader; brand names in Latin (Fuji, Nikon), "Zf".
+- **Languages:** EN / RU / DE / FR, the landing's rules; dictionaries `lib/i18n-recipes-{ru,de,fr}.js` (one key set,
+  level 1k family "recipes"); `initLang()` of `lib/i18n.js`.
+- **Assets:** `web/recipes/`, generated by `np3-fit-charts/kit/scripts/report/web.py` (run after `promote.py` and a
+  fresh `report.py reports/current`; it refuses a report that does not match `fuji_recipes/SOURCE.txt`):
+  `<scene>_<key>_fu.jpg` / `_ni.jpg` (1100 px, JPEG q82), `_th.jpg` (480 px), `landing_<key>.jpg` (the landing
+  carousel, from `kit/nikon/landing`, see the kit's `landing_pack.py`), `<scene>_valid.png`,
+  `np3/<Recipe Name>.NP3`, `fuji-recipes-nikon-zf.zip` (`NIKON/CUSTOMPC/*.NP3` + `README.txt` in English, fixed
+  timestamps) and `recipes.json` (recipes with name, file, base64url NP3, version; scenes with size, preset region,
+  frame dE2000 per recipe). About 9.2 MB, the comparison frames load on demand.
+- **Weight:** no model, WASM or workers, no third-party requests. Tests: level 8e "recipes" checks.
 
 ## Code structure
 

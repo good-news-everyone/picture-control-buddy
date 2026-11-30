@@ -87,7 +87,7 @@ if ($("lang-btn")) mountLangMenu($("lang-btn"), $("lang-menu"), (lang) => {
   if ($("status")) $("status").textContent = state.status;
 });
 // the hotkeys behind the (i) of the icon row (the desktop page; the mobile one has its Info sheet)
-if ($("info-btn")) mountInfoPop($("info-btn"), $("hotkeys"));
+if ($("info-btn") && $("hotkeys")) mountInfoPop($("info-btn"), $("hotkeys"));   // the mobile page has #info-btn (its own sheet) but no hotkeys panel
 transfer.importFromUrl(); // the ?np3= share parameter, if any
 
 // For the end-to-end tests and lib/mobile.js: the state and the entry points. `mobile` and

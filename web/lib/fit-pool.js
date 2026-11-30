@@ -7,12 +7,12 @@
 // SharedArrayBuffer, so no COOP/COEP headers are needed on the static host.
 //
 // Messages to a helper:
-//   { type: "init", profileMeta, profileBin, pairs: [{ n, rgb, tlab, W, crgb, ct, cmask }] }
+//   { type: "init", profileMeta, profileBin, pairs: [{ n, rgb, tlab, W, crgb, ct, cmask }], white }
 //   { type: "col", gen, x, i }          — column i at the base point x (one LM iteration = one gen)
 // Messages from a helper:
 //   { type: "ready" } | { type: "col", gen, i, col } (col transferred) | { type: "error", detail }
 
-import { NB, NG, NX } from "./fit.js";
+import { NB, NG, NX, whiteLevel } from "./fit.js";
 
 /** The column order: the expensive full-pipeline columns first, the cheap curve ones last (load balance). */
 function columnOrder(nx) {
@@ -45,6 +45,7 @@ export function createFitPool({ spawn, size, profileMeta, profileBin, qs, should
     n: q.n, rgb: q.px.rgb, tlab: q.tlab, W: q.W, sm: q.sm,
     crgb: q.cpx ? q.cpx.rgb : null, ct: q.ct, cmask: q.cmask,
   }));
+  const white = whiteLevel(qs).white;   // the residual's white point, as fit.fitAsync pins it
 
   let job = null;   // the running Jacobian: { gen, x, m, nx, J, order, next, done, resolve, reject }
   let gen = 0;
@@ -109,7 +110,7 @@ export function createFitPool({ spawn, size, profileMeta, profileBin, qs, should
             helperFail(m.detail);
           }
         };
-        h.w.postMessage({ type: "init", profileMeta, profileBin, pairs });
+        h.w.postMessage({ type: "init", profileMeta, profileBin, pairs, white });
       }
     } catch (err) {
       helperFail(String((err && err.message) || err));

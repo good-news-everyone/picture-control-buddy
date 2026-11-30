@@ -117,7 +117,7 @@ html.i18n-pending body { visibility: hidden; }
 @media (max-width: 440px) { .logo { font-size: 0; gap: 0; } .logo svg { width: 34px; height: 34px; } .nav-links { gap: 10px; } .nav-links .kofi { padding: 8px 12px; font-size: 13px; gap: 6px; } .lang-menu { right: auto; left: 0; } }
 
 /* ---------- hero ---------- */
-.hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 56px; align-items: center; padding: 40px 0 80px; }
+.hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 56px; align-items: center; padding: 40px 0 56px; }
 .hero h1 { overflow-wrap: break-word; font-size: clamp(42px, 6.6vw, 92px); line-height: .95; font-weight: 800; }
 .photo-word { background-size: 320%; background-position: 4% 33%; -webkit-background-clip: text; background-clip: text; color: transparent;
   -webkit-text-fill-color: transparent; background-color: var(--accent); }
@@ -132,6 +132,8 @@ html.i18n-pending body { visibility: hidden; }
 .cta-primary { background: var(--accent); color: var(--accent-ink); }
 .cta-ghost { border-color: var(--line); color: var(--ink); background: var(--card); }
 .cta-ghost:hover { border-color: var(--ink); }
+.cta-link { display: inline-flex; gap: 8px; align-items: center; margin-top: 4px; padding: 6px 2px; color: var(--accent-text); font-weight: 600; font-size: 16px; text-decoration: none; }
+.cta-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .trust { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 28px; color: var(--muted); font-size: 14.5px; }
 .trust span { display: inline-flex; align-items: center; gap: 7px; }
 .trust span::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
@@ -152,8 +154,7 @@ html.i18n-pending body { visibility: hidden; }
 @media (max-width: 900px) { .hero { grid-template-columns: 1fr; gap: 48px; padding-top: 16px; } }
 
 /* ---------- section scaffolding ---------- */
-section.block { padding: 88px 0; border-top: 1px solid var(--line); }
-.kicker { display: inline-block; font: 600 14px var(--body); color: var(--accent-text); margin-bottom: 14px; }
+section.block { padding: 56px 0; border-top: 1px solid var(--line); }
 .block h2 { font-size: clamp(36px, 5vw, 60px); line-height: 1; font-weight: 800; max-width: 16ch; }
 .block h2.wide { max-width: none; }
 /* German compounds outgrow the hero column: only they get hyphenated */
@@ -164,7 +165,7 @@ section.block { padding: 88px 0; border-top: 1px solid var(--line); }
 
 
 /* ---------- fitting ---------- */
-.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 44px 0 48px; padding: 0; list-style: none; counter-reset: s; }
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 32px 0; padding: 0; list-style: none; counter-reset: s; }
 .steps li { background: var(--card); border-radius: var(--r); padding: 24px; display: grid; gap: 8px; align-content: start; counter-increment: s; }
 .steps li::before { content: counter(s); font: 800 15px var(--display); width: 32px; height: 32px; border-radius: 50%; background: var(--ink); color: var(--paper); display: grid; place-items: center; margin-bottom: 6px; }
 .steps b { font: 700 20px var(--display); letter-spacing: -0.01em; }
@@ -191,7 +192,7 @@ section.block { padding: 88px 0; border-top: 1px solid var(--line); }
 @media (max-width: 720px) { .pair { grid-template-columns: 1fr; } .pair .arrow { transform: rotate(90deg); justify-self: center; } }
 
 /* ---------- screenshot carousel ---------- */
-.carousel { margin-top: 44px; position: relative; }
+.carousel { margin-top: 32px; position: relative; }
 .track { display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; padding: 4px 4px 18px; scrollbar-width: none; }
 .track::-webkit-scrollbar { display: none; }
 .slide { flex: none; scroll-snap-align: start; margin: 0; display: grid; gap: 14px; align-content: start; }
@@ -213,14 +214,38 @@ section.block { padding: 88px 0; border-top: 1px solid var(--line); }
 @media (max-width: 720px) { .shot { height: auto; width: min(82vw, 520px); } .shot.phone-slot { width: min(46vw, 220px); }
   .shot.phone-slot img { width: 100%; height: auto; } .slide { max-width: min(82vw, 520px); } }
 
-.tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 44px; }
+.tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 32px; }
 .tools div { padding: 18px 0 0; border-top: 2px solid var(--ink); }
 .tools b { font: 700 18px var(--display); display: block; margin-bottom: 4px; }
 .tools span { color: var(--muted); font-size: 15px; }
 @media (max-width: 820px) { .tools { grid-template-columns: 1fr 1fr; } }
 
 /* ---------- camera steps ---------- */
-.card-path { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 40px; }
+.card-path { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 32px; }
+
+/* ---------- Fuji recipes teaser (the full page: recipes.html) ---------- */
+.look .shot { display: block; position: relative; }
+/* hover (or a first tap on touch screens): the frame dims and splits into two actions —
+   the upper ~80 % opens the comparison, the lower ~20 % downloads the recipe */
+.look-acts { position: absolute; inset: 0; display: grid; grid-template-rows: 4fr 1fr; opacity: 0; transition: opacity .18s;
+  background: rgba(10, 10, 10, .38); }
+.look .shot:hover .look-acts, .look .shot:focus-within .look-acts, .look .shot.open .look-acts { opacity: 1; }
+.look-acts a { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; text-align: center; color: #fff; text-decoration: none;
+  font: 600 16px var(--body); text-shadow: 0 1px 6px rgba(0,0,0,.45); }
+.look-acts a:focus-visible { outline: 3px solid var(--accent); outline-offset: -6px; }
+.look-cmp:hover span { text-decoration: underline; text-underline-offset: 4px; }
+.look-dl { background: rgba(10, 10, 10, .45); border-top: 1px solid rgba(255,255,255,.22); }
+.look-dl:hover { background: var(--accent); color: var(--accent-ink) !important; text-shadow: none !important; }
+.look-dl svg { width: 18px; height: 18px; flex: none; }
+@media (hover: none) { .look .shot:not(.open) .look-acts a { pointer-events: none; } }
+@media (max-width: 720px) { .look .shot { width: min(62vw, 320px); } .look { max-width: min(62vw, 320px); } }
+.look figcaption b { font: 700 19px var(--display); }
+.looks-acts { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; margin-top: 28px; }
+.looks-acts .btn { background: var(--accent); color: var(--accent-ink); }
+.looks-acts .btn svg { width: 18px; height: 18px; }
+.looks-acts .more { color: var(--accent-text); font-weight: 600; text-decoration: none; }
+.looks-acts .more:hover { text-decoration: underline; text-underline-offset: 3px; }
+
 .card-path div { background: var(--card); border-radius: var(--r); padding: 22px; display: grid; gap: 10px; align-content: start; }
 .card-path .mono { display: inline-block; background: var(--paper); padding: 4px 9px; border-radius: 7px; width: max-content; max-width: 100%; }
 .card-path b { font: 700 19px var(--display); }
@@ -243,6 +268,10 @@ section.block { padding: 88px 0; border-top: 1px solid var(--line); }
 .made { background: var(--ink); color: var(--paper); border-radius: 30px; padding: 48px; display: grid; grid-template-columns: 1.2fr 1fr; gap: 40px; align-items: center; margin: 24px 0 32px; }
 .made h2 { font-size: clamp(32px, 4vw, 48px); line-height: 1.02; font-weight: 800; }
 .made p { opacity: .75; margin-top: 14px; max-width: 42ch; }
+.made .author { display: flex; align-items: center; gap: 24px; }
+.made .avatar { width: 144px; height: 144px; flex: none; border-radius: 50%; object-fit: cover;
+  box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 14%, transparent); }
+@media (max-width: 560px) { .made .author { gap: 16px; } .made .avatar { width: 88px; height: 88px; } }
 .made .acts { display: grid; gap: 12px; }
 .made .who { display: flex; align-items: center; gap: 14px; background: color-mix(in srgb, currentColor 9%, transparent); border-radius: 18px; padding: 14px 18px; text-decoration: none; }
 .made .who svg { width: 34px; height: 34px; flex: none; }
@@ -271,6 +300,7 @@ section.block { padding: 88px 0; border-top: 1px solid var(--line); }
     <nav class="nav-links" aria-label="Main" data-i18n-aria="Main">
       <a class="hide-sm" href="#copy" data-i18n="From your edits">From your edits</a>
       <a class="hide-sm" href="#editor" data-i18n="By hand">By hand</a>
+      <a class="hide-sm" href="#recipes" data-i18n="Fuji recipes">Fuji recipes</a>
       <a class="hide-sm" href="#faq" data-i18n="Questions">Questions</a>
       <div class="langpick">
         <button type="button" class="icon-btn" id="lang-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="lang-menu" aria-label="Language" data-i18n-aria="Language">
@@ -310,6 +340,7 @@ section.block { padding: 88px 0; border-top: 1px solid var(--line); }
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
         </a>
       </div>
+      <a class="cta-link" id="to-recipes" href="#recipes"><span data-i18n="…or just take the free Fuji recipes">…or just take the free Fuji recipes</span> <span aria-hidden="true">↓</span></a>
       <div class="trust">
         <span data-i18n="Free and open source">Free and open source</span>
         <span data-i18n="Works in your browser">Works in your browser</span>
@@ -332,7 +363,6 @@ section.block { padding: 88px 0; border-top: 1px solid var(--line); }
   </section>
 
   <section class="block" id="copy">
-    <span class="kicker" data-i18n="From your edits">From your edits</span>
     <h2 data-i18n="Show it a photo you edited. Get the look back for your camera.">Show it a photo you edited. Get the look back for your camera.</h2>
     <p class="intro" data-i18n="You have a few favourite edits from Lightroom, Snapseed or anywhere else. Give the tool the NEF and the edited JPEG side by side, and it works out a picture control that makes the camera do the same thing.">You have a few favourite edits from Lightroom, Snapseed or anywhere else. Give the tool the NEF and the edited JPEG side by side, and it works out a picture control that makes the camera do the same thing.</p>
 
@@ -375,7 +405,6 @@ section.block { padding: 88px 0; border-top: 1px solid var(--line); }
   </section>
 
   <section class="block" id="editor">
-    <span class="kicker" data-i18n="By hand">By hand</span>
     <h2 data-i18n="Make your own picture control. Sliders, not science.">Make your own picture control. Sliders, not science.</h2>
     <p class="intro"><span data-i18n="Open any NEF">Open any NEF</span><a class="fn" href="#fn-he" id="fn-he-ref" aria-describedby="fn-he">*</a> <span data-i18n="from your Nikon and see it the way the camera will show it. Move a slider, the photo changes. Save the file when you like it.">from your Nikon and see it the way the camera will show it. Move a slider, the photo changes. Save the file when you like it.</span></p>
     <p class="footnote" id="fn-he" data-i18n="* High Efficiency NEFs (HE and HE★) don't open directly yet. Convert them to DNG first, without JPEG XL compression.">* High Efficiency NEFs (HE and HE★) don't open directly yet. Convert them to DNG first, without JPEG XL compression.</p>
@@ -426,8 +455,60 @@ section.block { padding: 88px 0; border-top: 1px solid var(--line); }
     </div>
   </section>
 
+  <section class="block" id="recipes">
+    <h2 class="wide" data-i18n="Eight Fuji looks, ready for your Nikon.">Eight Fuji looks, ready for your Nikon.</h2>
+    <p class="intro" data-i18n="Picture Controls I fitted to the Fujifilm X100V film simulations. Free: take all eight, or first compare each one with the real Fuji.">Picture Controls I fitted to the Fujifilm X100V film simulations. Free: take all eight, or first compare each one with the real Fuji.</p>
+    <div class="carousel" aria-roledescription="carousel" aria-label="Fuji recipes" data-i18n-aria="Fuji recipes">
+      <div class="track" id="looks-track" tabindex="0">
+        <figure class="slide look">
+          <div class="shot" style="--ar:2/3"><img src="recipes/landing_astia_soft.jpg" alt="Astia Soft on the Nikon Zf" data-i18n-alt="{recipe} on the Nikon Zf" data-i18n-vars='{"recipe":"Astia Soft"}' loading="lazy"><div class="look-acts"><a class="look-cmp" href="recipes.html#astia-soft"><span data-i18n="Compare with the real Fuji">Compare with the real Fuji</span> <span aria-hidden="true">→</span></a><a class="look-dl" href="recipes/np3/Astia%20Soft.NP3" download="Astia Soft.NP3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span data-i18n="Download .NP3">Download .NP3</span></a></div></div>
+          <figcaption><b>Astia Soft</b></figcaption>
+        </figure>
+        <figure class="slide look">
+          <div class="shot" style="--ar:2/3"><img src="recipes/landing_classic_chrome.jpg" alt="Classic Chrome on the Nikon Zf" data-i18n-alt="{recipe} on the Nikon Zf" data-i18n-vars='{"recipe":"Classic Chrome"}' loading="lazy"><div class="look-acts"><a class="look-cmp" href="recipes.html#classic-chrome"><span data-i18n="Compare with the real Fuji">Compare with the real Fuji</span> <span aria-hidden="true">→</span></a><a class="look-dl" href="recipes/np3/Classic%20Chrome.NP3" download="Classic Chrome.NP3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span data-i18n="Download .NP3">Download .NP3</span></a></div></div>
+          <figcaption><b>Classic Chrome</b></figcaption>
+        </figure>
+        <figure class="slide look">
+          <div class="shot" style="--ar:2/3"><img src="recipes/landing_classic_neg.jpg" alt="Classic Neg on the Nikon Zf" data-i18n-alt="{recipe} on the Nikon Zf" data-i18n-vars='{"recipe":"Classic Neg"}' loading="lazy"><div class="look-acts"><a class="look-cmp" href="recipes.html#classic-neg"><span data-i18n="Compare with the real Fuji">Compare with the real Fuji</span> <span aria-hidden="true">→</span></a><a class="look-dl" href="recipes/np3/Classic%20Neg.NP3" download="Classic Neg.NP3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span data-i18n="Download .NP3">Download .NP3</span></a></div></div>
+          <figcaption><b>Classic Neg</b></figcaption>
+        </figure>
+        <figure class="slide look">
+          <div class="shot" style="--ar:2/3"><img src="recipes/landing_eterna.jpg" alt="Eterna on the Nikon Zf" data-i18n-alt="{recipe} on the Nikon Zf" data-i18n-vars='{"recipe":"Eterna"}' loading="lazy"><div class="look-acts"><a class="look-cmp" href="recipes.html#eterna"><span data-i18n="Compare with the real Fuji">Compare with the real Fuji</span> <span aria-hidden="true">→</span></a><a class="look-dl" href="recipes/np3/Eterna.NP3" download="Eterna.NP3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span data-i18n="Download .NP3">Download .NP3</span></a></div></div>
+          <figcaption><b>Eterna</b></figcaption>
+        </figure>
+        <figure class="slide look">
+          <div class="shot" style="--ar:2/3"><img src="recipes/landing_pro_neg_hi.jpg" alt="Pro Neg Hi on the Nikon Zf" data-i18n-alt="{recipe} on the Nikon Zf" data-i18n-vars='{"recipe":"Pro Neg Hi"}' loading="lazy"><div class="look-acts"><a class="look-cmp" href="recipes.html#pro-neg-hi"><span data-i18n="Compare with the real Fuji">Compare with the real Fuji</span> <span aria-hidden="true">→</span></a><a class="look-dl" href="recipes/np3/Pro%20Neg%20Hi.NP3" download="Pro Neg Hi.NP3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span data-i18n="Download .NP3">Download .NP3</span></a></div></div>
+          <figcaption><b>Pro Neg Hi</b></figcaption>
+        </figure>
+        <figure class="slide look">
+          <div class="shot" style="--ar:2/3"><img src="recipes/landing_pro_neg_std.jpg" alt="Pro Neg Std on the Nikon Zf" data-i18n-alt="{recipe} on the Nikon Zf" data-i18n-vars='{"recipe":"Pro Neg Std"}' loading="lazy"><div class="look-acts"><a class="look-cmp" href="recipes.html#pro-neg-std"><span data-i18n="Compare with the real Fuji">Compare with the real Fuji</span> <span aria-hidden="true">→</span></a><a class="look-dl" href="recipes/np3/Pro%20Neg%20Std.NP3" download="Pro Neg Std.NP3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span data-i18n="Download .NP3">Download .NP3</span></a></div></div>
+          <figcaption><b>Pro Neg Std</b></figcaption>
+        </figure>
+        <figure class="slide look">
+          <div class="shot" style="--ar:2/3"><img src="recipes/landing_provia_standard.jpg" alt="Provia Standard on the Nikon Zf" data-i18n-alt="{recipe} on the Nikon Zf" data-i18n-vars='{"recipe":"Provia Standard"}' loading="lazy"><div class="look-acts"><a class="look-cmp" href="recipes.html#provia-standard"><span data-i18n="Compare with the real Fuji">Compare with the real Fuji</span> <span aria-hidden="true">→</span></a><a class="look-dl" href="recipes/np3/Provia%20Standard.NP3" download="Provia Standard.NP3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span data-i18n="Download .NP3">Download .NP3</span></a></div></div>
+          <figcaption><b>Provia Standard</b></figcaption>
+        </figure>
+        <figure class="slide look">
+          <div class="shot" style="--ar:2/3"><img src="recipes/landing_velvia_vivid.jpg" alt="Velvia Vivid on the Nikon Zf" data-i18n-alt="{recipe} on the Nikon Zf" data-i18n-vars='{"recipe":"Velvia Vivid"}' loading="lazy"><div class="look-acts"><a class="look-cmp" href="recipes.html#velvia-vivid"><span data-i18n="Compare with the real Fuji">Compare with the real Fuji</span> <span aria-hidden="true">→</span></a><a class="look-dl" href="recipes/np3/Velvia%20Vivid.NP3" download="Velvia Vivid.NP3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span data-i18n="Download .NP3">Download .NP3</span></a></div></div>
+          <figcaption><b>Velvia Vivid</b></figcaption>
+        </figure>
+      </div>
+      <div class="car-ctl">
+        <button type="button" id="looks-prev" aria-label="Previous recipe" data-i18n-aria="Previous recipe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+        <button type="button" id="looks-next" aria-label="Next recipe" data-i18n-aria="Next recipe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <div class="dots" id="looks-dots"></div>
+      </div>
+    </div>
+    <div class="looks-acts">
+      <a class="btn" id="recipes-zip" href="recipes/fuji-recipes-nikon-zf.zip" download>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+        <span data-i18n="Download all 8 (.zip)">Download all 8 (.zip)</span>
+      </a>
+      <a class="more" id="to-recipes-page" href="recipes.html"><span data-i18n="Compare with the real Fuji">Compare with the real Fuji</span> →</a>
+    </div>
+  </section>
+
   <section class="block" id="camera">
-    <span class="kicker" data-i18n="Into the camera">Into the camera</span>
     <h2 class="wide" data-i18n="From file to camera in three steps.">From file to camera in three steps.</h2>
     <div class="card-path">
       <div><span class="mono">MY LOOK.NP3</span><b data-i18n="Save the file">Save the file</b><span data-i18n="A tiny file, about a kilobyte.">A tiny file, about a kilobyte.</span></div>
@@ -438,12 +519,11 @@ section.block { padding: 88px 0; border-top: 1px solid var(--line); }
 
   <section class="block faq-block" id="faq">
     <div class="faq-head">
-      <span class="kicker" data-i18n="Questions">Questions</span>
       <h2 data-i18n="Good to know.">Good to know.</h2>
     </div>
     <div class="faq">
       <details open><summary data-i18n="Which cameras does it work with?">Which cameras does it work with?</summary>
-        <p data-i18n="All EXPEED 7 cameras. The colour model was calibrated on a Nikon Z f; other bodies work, with small differences.">All EXPEED 7 cameras. The colour model was calibrated on a Nikon Z f; other bodies work, with small differences.</p></details>
+        <p data-i18n="All EXPEED 7 cameras. The colour model was calibrated on a Nikon Zf; other bodies work, with small differences.">All EXPEED 7 cameras. The colour model was calibrated on a Nikon Zf; other bodies work, with small differences.</p></details>
       <details><summary data-i18n="Do my photos get uploaded anywhere?">Do my photos get uploaded anywhere?</summary>
         <p data-i18n="No. Everything runs in your browser. The site only sends you the page itself; your NEF and JPEG files stay on your computer.">No. Everything runs in your browser. The site only sends you the page itself; your NEF and JPEG files stay on your computer.</p></details>
       <details><summary data-i18n="Is it free?">Is it free?</summary>
@@ -457,7 +537,10 @@ section.block { padding: 88px 0; border-top: 1px solid var(--line); }
 
   <section class="made">
     <div>
-      <h2 data-i18n="Made by one photographer, in the evenings.">Made by one photographer, in the evenings.</h2>
+      <div class="author">
+        <img class="avatar" src="landing/author.jpg" width="144" height="144" alt="The author" data-i18n-alt="The author" loading="lazy">
+        <h2 data-i18n="Made by one photographer, in the evenings.">Made by one photographer, in the evenings.</h2>
+      </div>
       <p data-i18n="I wanted my JPEGs to look like my edits without opening a laptop after every walk. If it helps you too, a star or a coffee keeps it going.">I wanted my JPEGs to look like my edits without opening a laptop after every walk. If it helps you too, a star or a coffee keeps it going.</p>
     </div>
     <div class="acts">
@@ -475,6 +558,7 @@ section.block { padding: 88px 0; border-top: 1px solid var(--line); }
 
   <footer class="legal">
     <p data-i18n="Independent, unofficial project. Not affiliated with, endorsed by, or supported by Nikon Corporation. “Nikon”, “NP3” and “Picture Control” are trademarks of Nikon Corporation. Sample photos by the author.">Independent, unofficial project. Not affiliated with, endorsed by, or supported by Nikon Corporation. “Nikon”, “NP3” and “Picture Control” are trademarks of Nikon Corporation. Sample photos by the author.</p>
+    <p data-i18n="Fujifilm, X100V and the film simulation names are trademarks of FUJIFILM Corporation; the Fuji recipes approximate the looks, they are not official film simulations.">Fujifilm, X100V and the film simulation names are trademarks of FUJIFILM Corporation; the Fuji recipes approximate the looks, they are not official film simulations.</p>
     <p data-i18n="MIT licence">MIT licence</p>
   </footer>
 </div>
@@ -504,8 +588,8 @@ section.block { padding: 88px 0; border-top: 1px solid var(--line); }
   /* fitting: source -> NEF + NP3 / target curtain */
   let frame = "DSC_8100";
   // dE2000 from the wizard report (fit "SA" over 8 pairs of renders/sa): [with the profile, camera neutral]
-  const DE = { DSC_6015: [2.70, 8.75], DSC_6423: [2.85, 9.32], DSC_6501: [3.93, 7.40], DSC_6979: [2.81, 8.07],
-               DSC_7026: [2.59, 7.17], DSC_8100: [2.14, 7.25], DSC_8152: [2.45, 7.26] };
+  const DE = { DSC_6015: [2.52, 8.75], DSC_6423: [2.53, 9.32], DSC_6501: [3.73, 7.40], DSC_6979: [2.79, 8.07],
+               DSC_7026: [2.56, 7.17], DSC_8100: [2.06, 7.25], DSC_8152: [2.29, 7.26] };
   const pairBa = document.getElementById("pair-ba"), pr = document.getElementById("pair-range");
   pr.addEventListener("input", () => pairBa.style.setProperty("--pos", pr.value + "%"));
   const num = (v) => v.toLocaleString(currentLang(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -524,39 +608,58 @@ section.block { padding: 88px 0; border-top: 1px solid var(--line); }
     renderPair();
   }));
 
-  /* screenshot carousel */
-  const track = document.getElementById("track"), slides = [...track.children], dots = document.getElementById("dots");
-  const prev = document.getElementById("car-prev"), next = document.getElementById("car-next");
-  slides.forEach((s, i) => {
-    const d = document.createElement("button");
-    d.type = "button";
-    d.addEventListener("click", () => go(i));
-    dots.appendChild(d);
-  });
-  function labelCarousel() {
-    slides.forEach((s, i) => s.setAttribute("aria-label", t("{n} of {total}", { n: i + 1, total: slides.length })));
-    [...dots.children].forEach((d, i) => d.setAttribute("aria-label", t("Screenshot {n}", { n: i + 1 })));
+  /* horizontal carousels: the editor screenshots and the Fuji recipes (scroll-snap, previous / next, dots, ←/→) */
+  function carousel(trackId, prevId, nextId, dotsId, dotLabel) {
+    const track = document.getElementById(trackId), slides = [...track.children], dots = document.getElementById(dotsId);
+    const prev = document.getElementById(prevId), next = document.getElementById(nextId);
+    const current = () => {
+      const x = track.scrollLeft + 4;
+      let i = 0;
+      slides.forEach((s, k) => { if (s.offsetLeft - track.offsetLeft <= x + 10) i = k; });
+      return i;
+    };
+    const go = (i) => { i = Math.max(0, Math.min(slides.length - 1, i)); track.scrollTo({ left: slides[i].offsetLeft - track.offsetLeft - 4 }); };
+    slides.forEach((s, i) => {
+      const d = document.createElement("button");
+      d.type = "button";
+      d.addEventListener("click", () => go(i));
+      dots.appendChild(d);
+    });
+    function sync() {
+      const i = current(), end = track.scrollLeft + track.clientWidth >= track.scrollWidth - 4;
+      [...dots.children].forEach((d, k) => d.setAttribute("aria-current", k === (end ? slides.length - 1 : i)));
+      prev.disabled = track.scrollLeft <= 4;
+      next.disabled = end;
+    }
+    prev.addEventListener("click", () => go(current() - 1));
+    next.addEventListener("click", () => go(current() + 1));
+    track.addEventListener("scroll", () => requestAnimationFrame(sync));
+    track.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") { e.preventDefault(); go(current() + 1); }
+      if (e.key === "ArrowLeft") { e.preventDefault(); go(current() - 1); }
+    });
+    return {
+      sync,
+      label() {
+        slides.forEach((s, i) => s.setAttribute("aria-label", t("{n} of {total}", { n: i + 1, total: slides.length })));
+        [...dots.children].forEach((d, i) => d.setAttribute("aria-label", dotLabel(i + 1)));
+      },
+    };
   }
-  const current = () => {
-    const x = track.scrollLeft + 4;
-    let i = 0;
-    slides.forEach((s, k) => { if (s.offsetLeft - track.offsetLeft <= x + 10) i = k; });
-    return i;
-  };
-  function go(i) { i = Math.max(0, Math.min(slides.length - 1, i)); track.scrollTo({ left: slides[i].offsetLeft - track.offsetLeft - 4 }); }
-  function sync() {
-    const i = current(), end = track.scrollLeft + track.clientWidth >= track.scrollWidth - 4;
-    [...dots.children].forEach((d, k) => d.setAttribute("aria-current", k === (end ? slides.length - 1 : i)));
-    prev.disabled = track.scrollLeft <= 4;
-    next.disabled = end;
-  }
-  prev.addEventListener("click", () => go(current() - 1));
-  next.addEventListener("click", () => go(current() + 1));
-  track.addEventListener("scroll", () => requestAnimationFrame(sync));
-  track.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowRight") { e.preventDefault(); go(current() + 1); }
-    if (e.key === "ArrowLeft") { e.preventDefault(); go(current() - 1); }
+  const touchOnly = matchMedia("(hover: none)");
+  document.querySelectorAll(".look .shot").forEach((shot) => shot.addEventListener("click", (e) => {
+    if (!touchOnly.matches || shot.classList.contains("open")) return;
+    e.preventDefault();
+    document.querySelectorAll(".look .shot.open").forEach((o) => o.classList.remove("open"));
+    shot.classList.add("open");
+  }));
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".look .shot")) document.querySelectorAll(".look .shot.open").forEach((o) => o.classList.remove("open"));
   });
+  const carousels = [
+    carousel("track", "car-prev", "car-next", "dots", (n) => t("Screenshot {n}", { n })),
+    carousel("looks-track", "looks-prev", "looks-next", "looks-dots", (n) => t("Recipe {n}", { n })),
+  ];
 
   /* language: everything static goes through data-i18n*, the rest is re-rendered here */
   const langBtn = document.getElementById("lang-btn"), langMenu = document.getElementById("lang-menu");
@@ -567,7 +670,7 @@ section.block { padding: 88px 0; border-top: 1px solid var(--line); }
     langItems.forEach((b) => b.setAttribute("aria-checked", b.dataset.lang === lang));
     document.querySelectorAll("[data-donate]").forEach((a) => { a.href = DONATE[lang] ?? DONATE_DEFAULT; });
     renderPair();
-    labelCarousel();
+    carousels.forEach((c) => c.label());
   }
   function openMenu(open, focusItem = false) {
     langMenu.hidden = !open;
@@ -599,7 +702,7 @@ section.block { padding: 88px 0; border-top: 1px solid var(--line); }
   if (preferred && preferred !== "en") setLang(preferred);
   else applyI18n();
   refreshLang();
-  sync();
+  carousels.forEach((c) => c.sync());
   document.documentElement.classList.remove("i18n-pending");
 </script>
 </body>

@@ -25,6 +25,11 @@ const f32 = async (p) => {
   if (p.endsWith(".br")) b = brotliDecompressSync(b);
   return new Float32Array(b.buffer, b.byteOffset, b.byteLength / 4);
 };
+// Project profiles of the golden set: the manifest keeps their historical "out/<name>/..." paths, the files live
+// in data/profiles/<name>/... (web/make_golden.py src()).
+function fixturePath(rel) {
+  return rel.startsWith("out/") ? path.join(ROOT, "data", "profiles", rel.slice(4)) : path.join(ROOT, rel);
+}
 // data files: in the repository root or in _local/ (raw photos are not part of the repository)
 const rootFile = (p) => {
   for (const c of [path.join(ROOT, p), path.join(ROOT, "_local", p)]) if (existsSync(c)) return c;
@@ -410,12 +415,13 @@ async function level1f(ctx) {
 
   // --- 1f lm: the LM solver on the synthetic problems (lm/synth.json, spec §6.7) ---
   const lmFix = JSON.parse(await readFile(path.join(HERE, "golden/lm/synth.json"), "utf8"));
-  const lmXTol = { exp: 1e-6, singular: 1e-6, flat: 1e-6 };   // measured 2026-11-19: <= 4.9e-15
+  const lmXTol = { exp: 1e-6, singular: 1e-6, flat: 1e-6, curve: 1e-6 };   // measured 2026-11-19: <= 4.9e-15
   for (const pr of lmFix.problems) {
     const xv = Float64Array.from(pr.x), yv = Float64Array.from(pr.y);
     let fn;
     if (pr.name === "exp") fn = (v) => { const out = new Float64Array(xv.length); for (let i = 0; i < xv.length; i++) out[i] = Math.exp(v[0] + v[1] * xv[i]) - yv[i]; return out; };
     else if (pr.name === "singular") fn = (v) => { const out = new Float64Array(xv.length); for (let i = 0; i < xv.length; i++) out[i] = (v[0] + v[1]) * xv[i] - yv[i]; return out; };
+    else if (pr.name === "curve") fn = (v) => { const k = F.knotsOf(v); const out = new Float64Array(yv.length); for (let i = 0; i < yv.length; i++) out[i] = k[i] - yv[i]; return out; };
     else fn = (v) => { const out = new Float64Array(xv.length); for (let i = 0; i < xv.length; i++) out[i] = v[1] * xv[i] - yv[i]; return out; };
     const t0 = Date.now();
     const got = F.lm(fn, Float64Array.from(pr.x0), 60);
@@ -463,6 +469,28 @@ async function level1f(ctx) {
     const same = r.length === expected.length
       && r.every((v, i) => Math.abs(v - expected[i]) <= 1e-9);   // the Lab round-trip is not bit-exact
     report(same, `1f residual assembly: ${r.length} terms, hand-computed §3.4 vector${same ? "" : " — MISMATCH"}`);
+  }
+
+  // --- 1f white point: whiteLevel (match.white_level, test_match.test_white_level) on hand-made frames,
+  //     and the residual's white term WHITE * (k[-1] - white) ---
+  {
+    const frame = (nWhite, tv) => {
+      const n = nWhite + 10, b = new Float64Array(n * 3), t = new Float64Array(n * 3);
+      for (let i = 0; i < n * 3; i++) { const w = i < nWhite * 3; b[i] = w ? 1 : 0.5; t[i] = w ? tv : 0.4; }
+      return { b, t };
+    };
+    const n = F.WHITE_MIN_PX;
+    const two = F.whiteLevel([frame(n, 0.945), frame(n + 5, 0.94), frame(0, 0.5)]);
+    const one = F.whiteLevel([frame(n, 0.945)]).white;
+    const few = F.whiteLevel([frame(n, 0.945), frame(n - 1, 0.94)]).white;
+    const apart = F.whiteLevel([frame(n, 0.84), frame(n, 0.98)]).white;
+    const x = F.zeroInit();
+    const r1 = F.residual([], x), r9 = F.residual([], x, null, 0.9);
+    const wi = r1.length - 7;                    // the white term precedes the 6 extra-slider terms
+    const termOk = Math.abs(r9[wi] - r1[wi] - F.WHITE * 0.1) <= 1e-12 && r1.every((v, i) => i === wi || v === r9[i]);
+    report(Math.abs(two.white - 0.9425) <= 1e-12 && two.frameWhites.length === 2 && one === 1 && few === 1 && apart === 1 && termOk,
+      `1f white point: two agreeing frames ${two.white.toFixed(4)}, one frame ${one}, too few pixels ${few}, ` +
+      `disagreeing ${apart}, residual term ${termOk ? "ok" : "MISMATCH"}`);
   }
 
   // --- the models: the CPU dev model + the profile model (the renderer's own inputs) ---
@@ -545,9 +573,17 @@ async function level1f(ctx) {
     }
     normX = Math.sqrt(normX);
     let maxC = 0;
-    const seqOk = got.iterations.costs.length === fdoc.iterations.costs.length;
-    for (let i = 0; i < Math.min(got.iterations.costs.length, fdoc.iterations.costs.length); i++)
-      maxC = Math.max(maxC, Math.abs(got.iterations.costs[i] - fdoc.iterations.costs[i]) / fdoc.iterations.costs[i]);
+    // the history up to the first cost within 1e-6 of the final one (the cost tolerance): past it LM
+    // accepts noise-floor steps (1e-10..1e-16 relative) whose count differs from LAPACK's — after the
+    // 2026-11-26 development retraining 26 vs 24 and 18 vs 23 runs with the same x* and control
+    const settled = (c) => {
+      const f = c[c.length - 1];
+      return c.slice(0, c.findIndex((v) => Math.abs(v - f) <= 1e-6 * f) + 1);
+    };
+    const gotC = settled(got.iterations.costs), wantC = settled(fdoc.iterations.costs);
+    const seqOk = gotC.length === wantC.length;
+    for (let i = 0; i < Math.min(gotC.length, wantC.length); i++)
+      maxC = Math.max(maxC, Math.abs(gotC[i] - wantC[i]) / wantC[i]);
     // the control: banker's rounding makes this a strong field-for-field check
     const ctrl = F.controlOf(got.x, name);
     const ctrlSame = JSON.stringify(ctrl) === JSON.stringify(fdoc.control);
@@ -559,7 +595,7 @@ async function level1f(ctx) {
     const bad = [];
     if (relF > 1e-6) bad.push(`cost rel ${relF.toExponential(1)}`);
     if (normX > FIT_X_NORM_TOL) bad.push(`|dx|_2 ${normX.toExponential(1)} (max ${maxX.toExponential(1)})`);
-    if (!seqOk) bad.push(`cost history length ${got.iterations.costs.length} vs ${fdoc.iterations.costs.length}`);
+    if (!seqOk) bad.push(`cost history length ${gotC.length} vs ${wantC.length} (settled; runs ${got.iterations.costs.length} vs ${fdoc.iterations.costs.length})`);
     else if (maxC > FIT_COST_SEQ_TOL) bad.push(`cost history rel ${maxC.toExponential(1)}`);
     if (!ctrlSame) bad.push("control differs");
     if (!scoresOk) bad.push(`scores ${JSON.stringify(scores.map((s) => s.prediction.toFixed(3)))}`);
@@ -988,6 +1024,10 @@ async function level9(ctx) {
   const sums = refDoc.regionSums;
   const pythonMean = sums.de.map((v, i) => (sums.n[i] > 0 ? v / sums.n[i] : null));
   const TOL = 0.1;    // the level-9 tolerance: no group worse than Python by more than 0.1 dE
+  // ...among the groups the report tables (analyze.REPORT_SHARE rule): a 40-pixel skin group moved
+  // -0.23..+0.20 dE across sampling seeds (2026-11-26), sample variance rather than a port error
+  const { REPORT_SHARE } = await import("./lib/analyze.js");
+  const minN = Math.max(REPORT_SHARE * sums.n.reduce((a, b) => a + b, 0), 20);
 
   // the fits run as in the page: free sampling + the parallel Jacobian (lib/fit-pool.js)
   const fitPool = await nodeFitPool();
@@ -1022,8 +1062,10 @@ async function level9(ctx) {
     for (let g = 0; g < 10; g++) {
       if (browser[g] === null || pythonMean[g] === null) continue;
       const margin = browser[g] - pythonMean[g];
+      const tabled = sums.n[g] >= minN;
+      rows.push(`${GROUPS[g]}${tabled ? "" : "*"} ${browser[g].toFixed(3)}/${pythonMean[g].toFixed(3)}`);
+      if (!tabled) continue;
       worst = Math.max(worst, margin);
-      rows.push(`${GROUPS[g]} ${browser[g].toFixed(3)}/${pythonMean[g].toFixed(3)}`);
       if (assertBar && margin > TOL) bad.push(`${GROUPS[g]} +${margin.toFixed(3)}`);
     }
     report(!bad.length,
@@ -1031,7 +1073,7 @@ async function level9(ctx) {
       ` iterations, ${secs.toFixed(1)}s, all ${all.toFixed(3)} (Python ${sums.all.toFixed(3)}) dE` +
       (bad.length ? ` — WORSE: ${bad.join(", ")}`
                   : `, worst group margin ${worst >= -1e9 ? (worst >= 0 ? "+" : "") + worst.toFixed(3) : "n/a"} dE`));
-    console.log(`9 ${name} per-group browser/Python dE: ${rows.join("  ")}`);
+    console.log(`9 ${name} per-group browser/Python dE (* under the report share, not asserted): ${rows.join("  ")}`);
     console.log(`9 ${name} scores: ${out.scores.map((s2) =>
       `${s2.pair} neutral ${s2.neutral.toFixed(3)} prediction ${s2.prediction.toFixed(3)}`).join(", ")}`);
   }
@@ -1055,7 +1097,7 @@ async function level4(ctx) {
     return "curve.points differ";
   };
   for (const e of man.np3) {
-    const src = new Uint8Array(await readFile(path.join(ROOT, e.path)));
+    const src = new Uint8Array(await readFile(fixturePath(e.path)));
     const want = JSON.parse(await readFile(path.join(HERE, "golden/np3", e.file + ".json"), "utf8"));
     let c, again, err;
     try { c = deserialize(src); again = serialize(c); } catch (e2) { err = e2; }
@@ -1112,7 +1154,7 @@ async function level4(ctx) {
   // strength: the resulting NP3 fields vs strength.py; the base Control is not modified
   for (const e of man.strength) {
     const base = deserialize(new Uint8Array(await readFile(
-      e.bytes ? path.join(HERE, "golden/strength", e.bytes) : path.join(ROOT, e.path))));
+      e.bytes ? path.join(HERE, "golden/strength", e.bytes) : fixturePath(e.path))));
     const before = JSON.stringify(base);
     const got = scaled(base, e.percent);
     const untouched = JSON.stringify(base) === before;

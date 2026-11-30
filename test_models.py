@@ -83,6 +83,22 @@ def test_profile_model_order():
     check(np.max(np.abs(m(x, c3) - expect)) < 1e-9, "the curve applies after grading")
 
 
+def test_profile_model_levels():
+    """Past +-60 the blender uses the effective level of the range pack; within +-60 nothing changes."""
+    m = PM.Model.load()
+    check(len(m.levels) == 48, f"levels: 8 colors x 3 attributes x 2 signs ({len(m.levels)})")
+    lin = PM.Model(m.blender, m.grade, m.shares, m.tools, m.zgrid)
+    x = grid()
+    c = neutral_control()
+    c.blender = {"blue": (20, 60, -45), "red": (-60, 30, 10)}
+    check(np.abs(m(x, c) - lin(x, c)).max() == 0, "levels: identical to the linear model within +-60")
+    c.blender = {"blue": (0, -100, 0)}
+    top = m.levels["blue", "chroma", -1]
+    check(top > 100, f"levels: blue chroma -100 acts stronger than linear (effective {top:.0f})")
+    check(abs(m.effective("blue", "chroma", -1, 80) - (60 + (top - 60) / 2)) < 1e-9, "levels: linear between knee and top")
+    check(np.abs(m(x, c) - lin(x, c)).max() > 0.01, "levels: -100 differs from the linear model")
+
+
 def test_lut_baking():
     r = render.Renderer(profile="steps")
     c = neutral_control()

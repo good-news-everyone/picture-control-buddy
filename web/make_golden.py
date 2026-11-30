@@ -40,6 +40,14 @@ import analyze  # noqa: E402
 import color as C  # noqa: E402
 
 OUT = os.path.join(HERE, "golden")
+# Project profiles used as fixtures live in data/profiles/<name>/... (a copy of what out/<name>/ held when the golden
+# set was made); their golden keys keep the historical "out/<name>/..." form so file names do not change.
+PROFILES = os.path.join(ROOT, "data", "profiles")
+
+
+def src(rel: str) -> str:
+    """Path of a fixture given as "out/<name>/..." (data/profiles) or relative to the repo."""
+    return os.path.join(PROFILES, rel[4:]) if rel.startswith("out/") else os.path.join(ROOT, rel)
 LONG = 1600
 
 
@@ -54,14 +62,16 @@ def src(rel: str) -> str:
 # Frames: Z f NEF (orientations 1, 6, 8) and a Z 8 DNG, all without people, plates and signs.
 # Were test1/DSC_5584 (6), fuji160/DSC_4837.NEF+.dng (1), fuji_x100v/DSC_9991,
 # renders/check/DSC_6203 (8), test2/SKL_3024.dng (Z 8, 6), nekit_examples/DSC_9916.dng (Z 8, 1):
-# DSC_4837 excluded for a car with a readable plate, DSC_6203 for a x1.040 decode anomaly
-# (LibRaw vs rawler, see spec/web-tests.md), DSC_9916 replaced by DSC_6132 for the overexposed sky.
+# DSC_4837 excluded for a car with a readable plate, DSC_9916 replaced by DSC_6132 for the overexposed sky.
+# DSC_6203 was excluded for a x1.040 decode anomaly (LibRaw's adaptive maximum, fixed by -c 0 in rawdev.py,
+# spec/web-tests.md) and is back: it guards the LibRaw/rawler match on a frame with its maximum at 0.96 of white.
 FRAMES = [
     "renders/lr_test/DSC_6550.NEF",      # Z f, 1, greenery
     "renders/dev_sa/DSC_6474.NEF",       # Z f, 8, harbour
     "test1/DSC_5584.NEF",                # Z f, 6, splashes
     "renders/check/DSC_6132.NEF",        # Z f, 1, sunset, blown sun
     "test2/SKL_3024.dng",                # Z 8, 6, dark foliage
+    "renders/check/DSC_6203.NEF",        # Z f, 8, maximum at 0.96 of white (LibRaw adaptive maximum)
 ]
 # Files the browser must reject with this code.
 ERRORS = {
@@ -80,7 +90,7 @@ TOL = {
 }
 # Level 7 regions — indices of analyze.GROUPS; one mask shared by all sides is written to golden.
 RENDER7_REGIONS = {"skin": 1, "green": 5, "sky": 7}
-# Level 7 profiles: project profiles from out/ with their own curve, different strength.scaled values.
+# Level 7 profiles: project profiles (data/profiles) with their own curve, different strength.scaled values.
 RENDER7_PROFILES = [
     ("out/dsc_6366/NIKON/CUSTOMPC/PICCON01.NP3", 100),
     ("out/dsc_6366/NIKON/CUSTOMPC/PICCON01.NP3", 50),
@@ -149,7 +159,7 @@ def profile_controls() -> list[tuple[str, np3.Control]]:
     """Key and control of each level-5 fixture: finished, random (seed), extreme values."""
     out = []
     for rel in PROFILE_READY:
-        c = np3.deserialize(open(os.path.join(ROOT, rel), "rb").read())
+        c = np3.deserialize(open(src(rel), "rb").read())
         out.append((f"ready-{rel.replace('out/', '').replace('.NP3', '').replace('/', '-')}", c))
     rng = np.random.default_rng(5)
     for i in range(12):
@@ -280,16 +290,16 @@ def main():
 
     # ---------- level 4: NP3 ----------
     man["np3"] = []
-    np3_paths = sorted(glob.glob(os.path.join(ROOT, "third_party/samples/*.NP3")) +
-                       glob.glob(os.path.join(ROOT, "out/**/*.NP3"), recursive=True))
-    for path in np3_paths:
-        rel = os.path.relpath(path, ROOT)
+    np3_paths = sorted([os.path.relpath(p, ROOT) for p in glob.glob(os.path.join(ROOT, "third_party/samples/*.NP3"))] +
+                       ["out/" + os.path.relpath(p, PROFILES) for p in glob.glob(os.path.join(PROFILES, "**/*.NP3"), recursive=True)])
+    for rel in np3_paths:
+        path = src(rel)
         key = key_of(rel)
         data = open(path, "rb").read()
         c = np3.deserialize(data)
         d = control_json(c)
         os.makedirs(os.path.join(OUT, "np3"), exist_ok=True)
-        # the profile bytes go next to the json: tests must not depend on out/
+        # the profile bytes go next to the json: tests must not depend on data/profiles either
         open(os.path.join(OUT, "np3", key), "wb").write(data)
         json.dump(d, open(os.path.join(OUT, "np3", key + ".json"), "w"), ensure_ascii=False)
         man["np3"].append({"path": rel, "file": key})
@@ -299,7 +309,7 @@ def main():
     man["strength"] = []
     for rel in STRENGTH_BASES:
         key = key_of(rel)
-        base_bytes = open(os.path.join(ROOT, rel), "rb").read()
+        base_bytes = open(src(rel), "rb").read()
         base = np3.deserialize(base_bytes)
         os.makedirs(os.path.join(OUT, "strength"), exist_ok=True)
         open(os.path.join(OUT, "strength", key + ".NP3"), "wb").write(base_bytes)
@@ -344,10 +354,10 @@ def main():
             RD.to_image(crop).save(os.path.join(OUT, in_png))
             # detail is computed from the same PNG the browser decodes: the input is identical
             x = np.asarray(Image.open(os.path.join(OUT, in_png))).astype(np.float64) / 255
-            for ckey, scale, (sharp, mid, clar), base in ([(*e, False) for e in DETAIL_CONTROLS]
-                                                          + [(*e, True) for e in DETAIL_BASE]):
+            for ckey, scale, (sharp, mid, clar), nx_base in ([(*e, False) for e in DETAIL_CONTROLS]
+                                                             + [(*e, True) for e in DETAIL_BASE]):
                 c = np3.Control(name=f"GOLDEN-{ckey}", sharpening=sharp, mid_sharpening=mid, clarity=clar)
-                out = det(x, c, scale=scale, base=base)
+                out = det(x, c, scale=scale, base=nx_base)
                 out_png = f"detail/{k}__{ci}__{ckey}.png"
                 RD.to_image(out).save(os.path.join(OUT, out_png))
                 np3_path = f"detail/{k}__{ci}__{ckey}.NP3"
@@ -355,7 +365,7 @@ def main():
                     np3.serialize(np3.deserialize(np3.serialize(c))))
                 man["detail"].append({"key": f"{k}__{ci}__{ckey}", "in": in_png, "out": out_png,
                                       "np3": np3_path, "w": DETAIL_SIZE, "h": DETAIL_SIZE, "scale": scale,
-                                      "base": base})
+                                      "base": nx_base})
     print(f"detail: {len(man['detail'])} fixtures on {DETAIL_SIZE}^2 cutouts")
 
     # ---------- level 7: the whole render (neutral + profile + detail) ----------
@@ -374,7 +384,7 @@ def main():
         mask_png = f"render7/{k}__mask.png"
         Image.fromarray(mask, mode="L").save(os.path.join(OUT, mask_png))
         for rel2, pct in RENDER7_PROFILES:
-            c0 = np3.deserialize(open(os.path.join(ROOT, rel2), "rb").read())
+            c0 = np3.deserialize(open(src(rel2), "rb").read())
             label = f"-{pct}"
             c = strength.scaled(c0, pct, c0.name[:19 - len(label)] + label)
             out = r.apply(base, c, sharp=True)

@@ -609,6 +609,14 @@ def synth_problems() -> list[dict]:
          "usedParameters": [1],
          "x": xi.tolist(), "y": (1.7 * xi - 0.3 + 0.02 * np.sin(11 * xi)).tolist(),
          "x0": x0((0, 5.0), (1, 1.0))},
+        {"name": "curve", "kind": "curve-bound",
+         "formula": "r_j = knots(p[30:50])_j - y_j    # knots = cumsum(|c|): the curve block is non-negative "
+                    "with an active set at zero; the black level p[30] and the increment p[33] start at zero and "
+                    "must leave it, the increment p[35] must reach zero (y falls there) and stay",
+         "usedParameters": list(range(F.NB + F.NG, F.NB + F.NG + F.NC)),
+         "x": F.XS.tolist(), "y": (np.cumsum(np.r_[0.02, 0.05, 0.05, 0.05, 0.05, -0.01, np.full(F.NC - 6, 0.05)])
+               + 0.002 * np.sin(3 * np.arange(F.NC))).tolist(),
+         "x0": x0(*[(F.NB + F.NG + j, 0.0 if j in (0, 3) else 0.05) for j in range(F.NC)])},
     ]
     for pr in problems:
         x = np.array(pr["x"])
@@ -618,6 +626,8 @@ def synth_problems() -> list[dict]:
             fn = lambda v: np.exp(v[0] + v[1] * x) - y
         elif pr["name"] == "singular":
             fn = lambda v: (v[0] + v[1]) * x - y
+        elif pr["name"] == "curve":
+            fn = lambda v: F.knots(v[F.NB + F.NG:F.NB + F.NG + F.NC]) - y
         else:
             fn = lambda v: v[1] * x - y
         xs, cost, hist = run_lm(fn, x0v, 60, len(x0v))

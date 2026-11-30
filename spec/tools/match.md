@@ -40,7 +40,10 @@ omitted in the draft: it is taken from the first shot.
    Saturation, three zone brightnesses, Blending and Balance; residual over the dE2000 components,
    kC = 0.5, FLAT_L, each pixel through a Cauchy loss (`ROBUST = 6`: pixels the profile cannot
    reach — local edits of the target, alignment — pull less); regularization: curve smoothness, pull
-   to zero, neighbor pull, curve end to white. LM runs from zero; if that run gets stuck (fewer than
+   to zero, neighbor pull, curve end to white. The white is 1 unless the frames say otherwise: where
+   the neutral is white in all channels (>= 0.95) the median target per frame, used when at least two
+   frames have 20 such pixels and agree within 10/255 (`match.white_level`, `white point:` line in the
+   output; `--refine` keeps the previous version's white). LM runs from zero; if that run gets stuck (fewer than
    `STUCK = 5` accepted iterations) it runs again from zone brightness shadows −50 / midtone +30
    (`STARTS`) and the lower final cost wins (`starts:` line in the output).
 7. Light almost-grey pixels (a channel >= 0.98, darkest >= 0.8, up to 3000 per pair) enter with a
