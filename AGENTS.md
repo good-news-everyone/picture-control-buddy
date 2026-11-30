@@ -6,7 +6,8 @@ Everything in this repository is written in **English**: code, comments,
 docstrings, commit messages, specs and UI strings. Write all new code and
 comments in English only — no Russian (or other non-English) text, including
 printouts and error messages. The one exception is UI translation dictionaries for
-`web/lib/i18n.js` (today `web/lib/i18n-landing-{ru,de,fr}.js`, the landing translations, and
+`web/lib/i18n.js` (today `web/lib/i18n-landing-{ru,de,fr}.js`, the landing translations, `web/lib/i18n-recipes-{ru,de,fr}.js`, the Fuji recipes
+page translations, and
 `web/lib/i18n-editor-{ru,de,fr}.js`, the profile editor translations, and
 `web/lib/i18n-fit-{ru,de,fr}.js`, the fitting wizard's own strings).
 
@@ -31,7 +32,9 @@ WebGL) that applies and exports NP3 profiles.
 - `sweep.py` — exports/measures NX Studio response sweeps (training data prep)
 - `web/` — browser app (`lib/` JS pipeline, `raw/` Rust→WASM decoder,
   `model/` exported weights, `golden/` reference fixtures for `test.mjs`). Pages
-  (`spec/ui-pages.md`): `index.html` (landing, EN / RU / DE / FR via `lib/i18n-landing-*.js`), `picture-control-jpg-fit.html` (fitting
+  (`spec/ui-pages.md`): `index.html` (landing, EN / RU / DE / FR via `lib/i18n-landing-*.js`), `recipes.html` (Fuji
+  recipes: the out/fuji_recipes profiles compared with Fuji renders, EN / RU / DE / FR via `lib/i18n-recipes-*.js`;
+  assets `recipes/` from `../np3-fit-charts/kit/scripts/report/web.py`), `picture-control-jpg-fit.html` (fitting
   wizard, `lib/fit-app.js`, EN / RU / DE / FR via `lib/i18n-editor-*.js` + `lib/i18n-fit-*.js`),
   `picture-control-editor.html` and
   `picture-control-editor-mobile.html` (profile editor, `lib/editor-app.js`, EN / RU / DE / FR via
@@ -49,7 +52,8 @@ WebGL) that applies and exports NP3 profiles.
 (fitted profiles and packs), `renders/` (NX Studio renders and target
 exports). `out/fuji_recipes/NIKON/CUSTOMPC/<Recipe Name>.NP3` (Astia Soft, Classic Chrome, Classic Neg, Eterna, Pro Neg Hi,
 Pro Neg Std, Provia Standard, Velvia Vivid) are the current Fuji X100V recipe profiles for the Z f; they are maintained by
-`../np3-fit-charts/kit` (refit when a recipe changes; see its AGENTS.md). `out/__to_delete_*` are obsolete (cleaned up
+`../np3-fit-charts/kit` (refit when a recipe changes; see its AGENTS.md); after a change, `kit/scripts/report/web.py`
+regenerates `web/recipes/` (the recipes page and its archive). `out/__to_delete_*` are obsolete (cleaned up
 2026-11-27: nothing in code or tests reads them; profiles still needed were copied to `data/profiles`).
 Pipeline scripts that fit or validate models (`sweep.py`, `match.py`,
 `profile_model.py`, `detail.py`, `render.py` on real files) need this data

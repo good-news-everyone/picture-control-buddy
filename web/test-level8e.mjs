@@ -1,7 +1,8 @@
 // Level 8e of web/test.mjs: the profile editor page web/picture-control-editor.html
 // (spec/ui-pages.md; the editor of spec/ui-manual-mvp.md) in headless Firefox — the
-// acceptance criteria of the manual editor, NP3 import/export, the share link and the
-// landing's legacy ?np3= forward. One sequential page flow (spec/web-tests.md). These checks
+// acceptance criteria of the manual editor, NP3 import/export, the share link, the
+// landing's legacy ?np3= forward and, without RAW files, the Fuji recipes page (recipes.html) with its landing
+// entry points. One sequential page flow (spec/web-tests.md). These checks
 // ran inside level 8 until the page split (stage 11).
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -913,5 +914,68 @@ export async function runLevel8e({ browser, port, report, skip }) {
     report(pageErrors.length === 0,
       `8e page without JS errors${pageErrors.length ? " — " + pageErrors.join("; ") : ""}`);
     await page.close();
+  }
+
+  // the Fuji recipes page (recipes.html, assets in recipes/ from np3-fit-charts/kit/scripts/report/web.py) and its
+  // entry points on the landing; needs no RAW files
+  {
+    const rp = await browser.newPage();
+    const reqs = [], errs = [];
+    rp.on("request", (r) => reqs.push(new URL(r.url())));
+    rp.on("pageerror", (e) => errs.push(e.message));
+    await rp.goto(`http://127.0.0.1:${port}/web/index.html`);
+    const entry = await rp.evaluate(() => ({
+      cta: document.getElementById("to-recipes")?.getAttribute("href"),
+      page: document.getElementById("to-recipes-page")?.getAttribute("href"),
+      zip: document.getElementById("recipes-zip")?.getAttribute("href"),
+      slides: document.querySelectorAll("#looks-track .slide a[href^='recipes.html#'] img").length,
+    }));
+    report(entry.cta === "#recipes" && entry.page === "recipes.html" && entry.zip === "recipes/fuji-recipes-nikon-zf.zip"
+           && entry.slides === 8, `8e landing: the Fuji recipes link, the recipe carousel and the archive (${JSON.stringify(entry)})`);
+    reqs.length = 0;
+    await rp.goto(`http://127.0.0.1:${port}/web/recipes.html#eterna`);
+    await rp.waitForFunction("window.__recipes && document.getElementById('de').textContent.startsWith('ΔE')",
+      { timeout: 60000, polling: 200 });
+    const info = await rp.evaluate(async () => {
+      const R = window.__recipes;
+      const size = (u) => fetch(u).then((r) => (r.ok ? r.arrayBuffer().then((b) => b.byteLength) : -r.status));
+      return {
+        recipe: R.state.recipe, recipes: R.data.recipes.length, cards: document.querySelectorAll("#sheet button").length,
+        name: document.getElementById("cmp-title").textContent, editor: document.getElementById("to-editor").getAttribute("href"),
+        zip: await size(document.getElementById("dl-all").href), np3: await size(document.getElementById("dl-one").href),
+      };
+    });
+    let linked = null;
+    try { linked = deserialize(new Uint8Array(Buffer.from(new URL(info.editor, "http://x/").searchParams.get("np3"), "base64url"))).name; }
+    catch { /* reported below */ }
+    report(info.recipe === "eterna" && info.recipes === 8 && info.cards === 8 && info.name === "Eterna" && info.zip > 1000
+           && info.np3 > 500 && linked === "Eterna",
+      `8e recipes: #eterna opens Eterna, 8 recipe cards, the archive and the .NP3 are served, the editor link holds `
+      + `the profile (${JSON.stringify({ ...info, editor: undefined, linked })})`);
+    // the eyedropper: a press moves the region and remeasures, a drag follows the pointer, the wheel sizes it
+    const pick = await rp.evaluate(async () => {
+      const p = document.querySelector(".pane"), r = p.getBoundingClientRect(), S = window.__recipes.state;
+      const at = (fx, fy) => ({ clientX: r.left + r.width * fx, clientY: r.top + r.height * fy, button: 0, pointerId: 7,
+                                pointerType: "mouse", bubbles: true, cancelable: true });
+      const wait = () => new Promise((res) => setTimeout(res, 300));
+      const de0 = document.getElementById("de").textContent;
+      p.dispatchEvent(new PointerEvent("pointerdown", at(0.1, 0.1))); await wait();
+      const down = [S.x, S.y, document.getElementById("de").textContent];
+      p.dispatchEvent(new PointerEvent("pointermove", at(0.6, 0.6))); await wait();
+      p.dispatchEvent(new PointerEvent("pointerup", at(0.6, 0.6)));
+      const moved = [S.x, S.y];
+      p.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, clientX: r.left + 10, clientY: r.top + 10, bubbles: true, cancelable: true }));
+      await wait();
+      return { de0, down, moved, share: S.share };
+    });
+    report(Math.abs(pick.down[0] - 0.1) < 0.01 && Math.abs(pick.moved[0] - 0.6) < 0.01 && Math.abs(pick.share - 0.0225) < 1e-6
+           && /^ΔE \d/.test(pick.down[2]),
+      `8e recipes: the eyedropper follows a press and a drag, the wheel grows the region (${JSON.stringify(pick)})`);
+    const heavy = reqs.map((u) => u.pathname).filter((q) => /\/model\/|\.wasm$|worker|fit-app|editor-app|editor-core/.test(q));
+    const foreign = reqs.filter((u) => u.host !== `127.0.0.1:${port}`).map((u) => u.host);
+    report(!heavy.length && !foreign.length && !errs.length,
+      `8e recipes: no heavy assets, no other hosts, no JS errors${heavy.length || foreign.length || errs.length
+        ? " — " + [...heavy, ...foreign, ...errs].join(", ") : ""}`);
+    await rp.close();
   }
 }
