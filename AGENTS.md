@@ -39,7 +39,8 @@ WebGL) that applies and exports NP3 profiles.
   `picture-control-editor.html` and
   `picture-control-editor-mobile.html` (profile editor, `lib/editor-app.js`, EN / RU / DE / FR via
   `lib/i18n-editor-*.js`; the starting point select, Neutral or one of the eight Fuji recipes of `recipes/recipes.json`,
-  is `lib/start-point.js`; the desktop photo strip of up to six RAWs is `lib/photo-strip.js`); both entries
+  is `lib/start-point.js`; the desktop photo strip of up to six RAWs with the per-photo exposure and ADL previews is `lib/photo-strip.js`, the ADL
+  pass `lib/adl.js` with `model/adl.json` from `research/adl/export.py`); both entries
   build on `lib/editor-core.js`
 - `data/` — committed model weights (`*_model.npz`) and small fixtures; `data/profiles/<name>/` = finished project
   profiles kept as fixtures (golden sources of `web/make_golden.py`, `sweep.py` REAL/SA_REAL, research/startbank, the

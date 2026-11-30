@@ -13,14 +13,23 @@
 // fileOf(gen) maps a loader generation to it.
 //
 // Exposure preview (spec/ui-pages.md "Exposure preview"): every photo has its own exposure in EV
-// (thirds, ±3; 0 = as shot), set in the panel group "Exposure (for preview only)" right under
+// (thirds, ±3; 0 = as shot), set in the panel group "Exposure & ADL (for preview only)" right under
 // Profile (built here, shown while a photo is) and drawn by the renderer (renderer.setExposure: 2^ev before the neutral). Preview only: the NP3 has no exposure,
 // so it is never part of the profile, the history, the share link or the export (the export and
 // link statuses say so while the shown photo is not at 0). A tile off 0 carries an EV badge.
+//
+// ADL preview (spec/ui-pages.md "ADL preview"), in the same group: every photo has an Active D-Lighting choice —
+// "as shot" (the default: the camera's level from the NEF's MakerNote, lib/nef-adl.js; Auto or unknown is shown as
+// Off) or Off / Low / Normal / High / Extra high — drawn by renderer.setAdl over the neutral (NX's ADL Off render).
+// Preview only, like the exposure: ADL is a camera setting, never part of the NP3.
 import { t } from "./i18n.js";
 import { rawThumb } from "./raw-thumb.js";
 import { rawErrorText } from "./editor-core.js";
 import { resetButton, setChanged } from "./mark.js";
+import { adlLevelOfCamera, cameraAdlOfFile } from "./nef-adl.js";
+
+// the ADL levels as NX's sidecar values (sweep.ADL_LEVELS), with their names (translated)
+export const ADL_NAMES = { 1: "Off", 2: "Low", 3: "Normal", 4: "High", 7: "Extra high" };
 
 /** "+0.7 EV", "−1.0 EV", "0 EV" — an exposure in thirds of a stop. */
 export function evText(ev) {
@@ -44,7 +53,7 @@ export function createPhotoStrip({ core, hooks, zoom = null }) {
   const stripEl = document.getElementById("strip");
   if (!stripEl) return null;
   const tilesEl = document.getElementById("strip-tiles") ?? stripEl;
-  const { box: expBox, input: expInput, val: expVal, reset: expReset } = buildExposureGroup();
+  const { box: expBox, input: expInput, val: expVal, reset: expReset, adl: adlSelect } = buildExposureGroup();
   const picker = document.getElementById("file");
   const empty = document.getElementById("empty-drop");
   // { id, file, name, gen, status: "queued" | "decoding" | "ready" | "error", st, error }
@@ -69,8 +78,11 @@ export function createPhotoStrip({ core, hooks, zoom = null }) {
     const note = skipped ? t("Up to {n} photos: {count} not added", { n: MAX_PHOTOS, count: skipped })
                : dups.length ? t("Already in the strip: {name}", { name: dups.map((f) => f.name).join(", ") }) : null;
     if (!take.length) { if (note) setStatus(note, "error"); return queue; }
-    const added = take.map((file) => ({ id: ++seq, file, name: file.name, gen: null, status: "queued", st: null, error: null, ev: 0 }));
+    const added = take.map((file) => ({ id: ++seq, file, name: file.name, gen: null, status: "queued", st: null, error: null,
+                                        ev: 0, adl: "shot", camAdl: undefined }));
     photos.push(...added);
+    // the camera's ADL (MakerNote 0x0022) for the "as shot" choice; usually known long before the decode ends
+    for (const p of added) cameraAdlOfFile(p.file).then((c) => { p.camAdl = c; if (p.id === selectedId) applyAdl(); });
     wantId = added[0].id;
     for (const p of added) queue = queue.then(() => decode(p));
     if (note) queue = queue.then(() => setStatus(note, "error"));
@@ -111,7 +123,8 @@ export function createPhotoStrip({ core, hooks, zoom = null }) {
   // ---------- showing, removing ----------
   function show(p) {
     selectedId = p.id;
-    renderer.setExposure(p.ev);               // the photo's own exposure preview, before the frame is drawn
+    renderer.setExposure(p.ev);               // the photo's own exposure and ADL previews, before the frame is drawn
+    renderer.setAdl(levelOf(p));
     applyEditorFrame(p.st, { keepHistory: true });
     syncExposure();
     render();
@@ -124,11 +137,21 @@ export function createPhotoStrip({ core, hooks, zoom = null }) {
     if (!expBox) return;
     expBox.hidden = !p;
     const ev = p?.ev ?? 0;
-    setChanged(expBox, ev !== 0, expReset);   // the group's changed mark and its reset, as the profile groups
+    // the group's changed mark and its reset, as the profile groups: off 0 EV or off the ADL as shot
+    setChanged(expBox, ev !== 0 || (p?.adl ?? "shot") !== "shot", expReset);
+    if (adlSelect) {
+      const cam = p ? adlLevelOfCamera(p.camAdl) : null;
+      const shotOpt = adlSelect.querySelector('option[value="shot"]');
+      const vars = { level: cam ? t(ADL_NAMES[cam]) : t("unknown, shown as Off") };
+      shotOpt.textContent = t("As shot ({level})", vars);
+      shotOpt.dataset.i18nVars = JSON.stringify({ level: cam ? ADL_NAMES[cam] : "unknown, shown as Off" });
+      adlSelect.value = String(p?.adl ?? "shot");
+    }
     expInput.value = String(Math.round(ev * 3));
     // the track fill up to the value, as the panel sliders (--fill, css/common.css)
     expInput.style.setProperty("--fill", `${(100 * (Number(expInput.value) + 9) / 18).toFixed(1)}%`);
     expVal.textContent = evText(ev);
+    expVal.classList.toggle("on", ev !== 0);
   }
   let expRaf = 0;
   function setExposure(ev, { final = true } = {}) {
@@ -142,6 +165,24 @@ export function createPhotoStrip({ core, hooks, zoom = null }) {
     }
     if (final) render();                      // the tile's EV badge
   }
+  // the ADL choice of the shown photo: "shot" or a level (1 Off, 2, 3, 4, 7)
+  const levelOf = (p) => (p.adl === "shot" ? adlLevelOfCamera(p.camAdl) ?? 1 : p.adl);
+  function applyAdl() {
+    const p = shown();
+    syncExposure();
+    if (p && renderer.setAdl(levelOf(p))) renderCurrent();
+  }
+  function setAdl(choice) {
+    const p = shown();
+    if (!p) return;
+    p.adl = choice === "shot" ? "shot" : Number(choice);
+    applyAdl();
+    render();
+  }
+  adlSelect?.addEventListener("change", () => { setAdl(adlSelect.value); adlSelect.blur(); });
+  // the "as shot (<level>)" option names a translated level: rebuilt on a language switch
+  new MutationObserver(() => syncExposure()).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+  function resetPreview() { setAdl("shot"); setExposure(0); }
   if (expInput) {
     expInput.addEventListener("input", () => setExposure(Number(expInput.value) / 3, { final: false }));
     expInput.addEventListener("change", () => setExposure(Number(expInput.value) / 3));
@@ -158,8 +199,8 @@ export function createPhotoStrip({ core, hooks, zoom = null }) {
     const box = mk("details", { class: "grp", "data-group": "exposure", hidden: "" });
     box.open = true;
     const summary = mk("summary", {});
-    summary.append(mk("span", { "data-i18n": "Exposure (for preview only)" }, t("Exposure (for preview only)")));
-    const reset = resetButton("Reset group", () => setExposure(0));
+    summary.append(mk("span", { "data-i18n": "Exposure & ADL (for preview only)" }, t("Exposure & ADL (for preview only)")));
+    const reset = resetButton("Reset group", () => resetPreview());
     summary.append(reset);
     const input = mk("input", { type: "range", id: "exp", min: "-9", max: "9", step: "1", value: "0",
       title: t("Double-click: back to the exposure as shot"), "data-i18n-title": "Double-click: back to the exposure as shot" });
@@ -168,18 +209,36 @@ export function createPhotoStrip({ core, hooks, zoom = null }) {
     top.append(mk("label", { class: "lbl", for: "exp", "data-i18n": "Exposure of this photo" }, t("Exposure of this photo")), val);
     const ctl = mk("div", { class: "ctl" });
     ctl.append(top, input);
-    const note = mk("div", { class: "exp-note", "data-i18n": "Preview only. Not saved in the recipe (NP3): set exposure compensation on the camera." },
-      t("Preview only. Not saved in the recipe (NP3): set exposure compensation on the camera."));
-    box.append(summary, ctl, note);
+    // Active D-Lighting: as shot (the camera's level) or a level, as NX Studio offers it
+    const adl = mk("select", { id: "adl" });
+    const opt = (value, key, vars = null) => {
+      const o = mk("option", { value, "data-i18n": key }, t(key, vars ?? undefined));
+      if (vars) o.dataset.i18nVars = JSON.stringify(vars);
+      return o;
+    };
+    adl.append(opt("shot", "As shot ({level})", { level: "unknown, shown as Off" }),
+      ...[1, 2, 3, 4, 7].map((v) => opt(String(v), ADL_NAMES[v])));
+    const adlTop = mk("div", { class: "top" });
+    adlTop.append(mk("label", { class: "lbl", for: "adl", "data-i18n": "Active D-Lighting" }, t("Active D-Lighting")));
+    const adlRow = mk("div", { class: "ctl adl-row" });
+    adlRow.append(adlTop, adl);
+    const note = mk("div", { class: "exp-note", "data-i18n": "Preview only. Not saved in the recipe (NP3): set exposure compensation and Active D-Lighting on the camera." },
+      t("Preview only. Not saved in the recipe (NP3): set exposure compensation and Active D-Lighting on the camera."));
+    box.append(summary, ctl, adlRow, note);
     const profile = document.querySelector('#panel-scroll details.grp[data-group="strength"]');
     if (profile) profile.after(box); else document.getElementById("panel-scroll")?.prepend(box);
-    return { box, input, val, reset };
+    return { box, input, val, reset, adl };
   }
 
-  /** The note for the export / link statuses while the shown photo is not at 0 EV (lib/transfer.js). */
+  /** The note for the export / link statuses while the shown photo has a preview set: off 0 EV, or an ADL other than
+   *  as shot (lib/transfer.js). */
   function exportNote() {
-    const ev = shown()?.ev ?? 0;
-    return ev ? t("the exposure preview ({ev}) is not in the NP3", { ev: evText(ev) }) : null;
+    const p = shown();
+    if (!p) return null;
+    const parts = [];
+    if (p.ev) parts.push(evText(p.ev));
+    if (p.adl !== "shot") parts.push(`ADL ${t(ADL_NAMES[p.adl])}`);
+    return parts.length ? t("the preview ({what}) is not in the NP3", { what: parts.join(", ") }) : null;
   }
 
   function select(p) {
@@ -198,6 +257,7 @@ export function createPhotoStrip({ core, hooks, zoom = null }) {
       const next = [...photos.slice(i), ...photos.slice(0, i).reverse()].find((x) => x.status === "ready");
       if (next) { show(next); return; }
       renderer.setExposure(0);
+      renderer.setAdl(1);
       syncExposure();
       clearFrame();
       setStatus(t("Open a RAW to see the profile"));
@@ -279,9 +339,12 @@ export function createPhotoStrip({ core, hooks, zoom = null }) {
     add, remove: (id) => { const p = photos.find((x) => x.id === id); if (p) remove(p); },
     select: (id) => { const p = photos.find((x) => x.id === id); if (p) select(p); },
     fileOf: (gen) => photos.find((x) => x.gen === gen)?.file ?? null,
-    setExposure, exportNote,
+    setExposure, setAdl, exportNote,
     /** For the tests: the photos as plain records and the decode queue. */
-    get photos() { return photos.map(({ id, name, status, gen, ev }) => ({ id, name, status, gen, ev, selected: id === selectedId })); },
+    get photos() {
+      return photos.map(({ id, name, status, gen, ev, adl, camAdl }) =>
+        ({ id, name, status, gen, ev, adl, camAdl, level: levelOf({ adl, camAdl }), selected: id === selectedId }));
+    },
     get idle() { return queue; },
     get selectedId() { return selectedId; },
     el: stripEl,

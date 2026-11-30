@@ -44,8 +44,9 @@
      Profile, built by lib/photo-strip.js; the tile of a photo off 0 EV carries an amber EV badge */
   details.grp[data-group="exposure"][hidden] { display: none; }
   #exp-val { font-variant-numeric: tabular-nums; color: var(--dim); }
-  details.grp.chg #exp-val { color: #e2b23c; }
+  #exp-val.on { color: #e2b23c; }   /* amber while the photo is off 0 EV */
   .exp-note { font-size: 11px; line-height: 1.35; color: var(--dim); margin: 2px 0 4px; }
+  #adl { width: 100%; margin: 2px 0 4px; }   /* the ADL preview choice (lib/photo-strip.js) */
   .ph-th-badge.ev { background: rgba(120, 90, 10, .85); }
   .ph-th { position: relative; border: 2px solid var(--line); border-radius: 4px; cursor: pointer;
     line-height: 0; background: #000; min-width: 48px; min-height: 48px; }

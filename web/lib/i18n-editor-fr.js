@@ -149,8 +149,17 @@ export default {
   // the exposure preview (lib/photo-strip.js)
   "Exposure of this photo": "Exposition de cette photo",
   "Double-click: back to the exposure as shot": "Double-clic : revenir à l’exposition de la prise de vue",
-  "Preview only. Not saved in the recipe (NP3): set exposure compensation on the camera.": "Aperçu uniquement. Non enregistré dans la recette (NP3) : réglez la correction d’exposition sur l’appareil.",
-  "the exposure preview ({ev}) is not in the NP3": "l’exposition d’aperçu ({ev}) n’est pas dans le NP3",
   "Exposure preview only, not in the NP3": "Exposition d’aperçu uniquement, absente du NP3",
-  "Exposure (for preview only)": "Exposition (aperçu uniquement)",
+  // the ADL preview (lib/photo-strip.js, lib/adl.js)
+  "Exposure & ADL (for preview only)": "Exposition et ADL (aperçu uniquement)",
+  "Active D-Lighting": "D-Lighting actif",
+  "As shot ({level})": "Comme à la prise de vue ({level})",
+  "unknown, shown as Off": "inconnu, affiché comme Désactivé",
+  "Off": "Désactivé",
+  "Low": "Faible",
+  "Normal": "Normal",
+  "High": "Élevé",
+  "Extra high": "Très élevé",
+  "Preview only. Not saved in the recipe (NP3): set exposure compensation and Active D-Lighting on the camera.": "Aperçu uniquement. Non enregistré dans la recette (NP3) : réglez la correction d’exposition et le D-Lighting actif sur l’appareil.",
+  "the preview ({what}) is not in the NP3": "l’aperçu ({what}) n’est pas dans le NP3",
 };

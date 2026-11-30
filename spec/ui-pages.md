@@ -86,7 +86,7 @@ background `--strip`, darker than the side panels, moved down 2026-11-30 as in p
 ### Exposure preview
 
 Decided 2026-11-30 (desktop page, with the photo strip). Every photo of the strip has its own exposure in EV, set
-in the panel group **"Exposure (for preview only)"** right under Profile (open, shown while a photo is shown; built
+in the panel group **"Exposure (for preview only)"** (since the ADL preview: "Exposure & ADL (for preview only)") right under Profile (open, shown while a photo is shown; built
 by `lib/photo-strip.js`): the slider "Exposure of this photo" (−3…+3 EV in thirds, 0 = as shot, double-click back
 to 0), the value beside it ("+0.7 EV", amber while not 0), the group's changed mark and reset like the profile
 groups, and an EV badge on the photo's tile. The profile's Reset does not touch it.
@@ -100,6 +100,27 @@ groups, and an EV badge on the photo's tile. The profile's Reset does not touch 
   clipped highlights (they turn grey, as in NX). The before view (the neutral), the curve backdrop and the
   100% zoom regions use the same exposure. At 0 EV the pipeline is unchanged bit for bit.
 - Not checked against NX Studio's exposure compensation yet (a small pack: 3 frames × −1 / +1 EV).
+
+### ADL preview
+
+Decided 2026-11-30, in the same panel group as the exposure (renamed **"Exposure & ADL (for preview only)"**; desktop
+page, per photo of the strip). An "Active D-Lighting" select: **As shot (<level>)** — the default, the camera's level
+from the NEF's MakerNote 0x0022 (`lib/nef-adl.js`; Auto, a DNG or no tag: "unknown, shown as Off") — or Off / Low /
+Normal / High / Extra high. The group's changed mark and reset cover both previews; the note reads "Preview only. Not
+saved in the recipe (NP3): set exposure compensation and Active D-Lighting on the camera."; Export NP3 / Copy link add
+"— the preview (+1.0 EV, ADL High) is not in the NP3" while the photo is off 0 EV or off "as shot".
+
+- **What it shows:** NX Studio's ADL over its Off render. Our neutral is NX's ADL Off render (the training packs use
+  sidecar value 1 = Off; spec/memory/adl-as-shot.md), so "as shot" on a frame shot with ADL Normal is now brighter than
+  the neutral was before — as the camera's JPEG is.
+- **Model** (`web/model/adl.json`, `research/adl/export.py`, from the `renders/sweep/adl` pack): per level a 24 x 24
+  table of the log2 luma gain over (log2 Y, log2 of Y blurred at sigma = 3% of the long side), linear RGB x 2^gain.
+  Against NX (13 frames, leave one out, half size): dE2000 0.55 / 0.78 / 1.08 / 1.31 for Low / Normal / High / Extra
+  high; the effect itself is 1.0 / 3.5 / 6.1 / 8.2 and two identical NX exports differ by ~0.5. NX also adds a little
+  chroma in the shadows that the model does not (≤ 1 dC at Extra high).
+- **GPU** (`lib/adl.js`): the blurred base from 1/d-size block means of log2 Y and a separable Gaussian; the apply pass
+  reads it bilinearly; the 100% zoom regions use the main frame's base through their affine. GPU vs the Python
+  reference: dE 0.003–0.007.
 
 ### Starting point
 
