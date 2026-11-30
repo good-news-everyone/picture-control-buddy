@@ -11,9 +11,21 @@
 // as it is decoded (the last dropped RAW wins, as before); a RAW that fails stays as an error
 // tile and leaves the shown frame alone. The 100% zoom re-reads the File of the shown photo:
 // fileOf(gen) maps a loader generation to it.
+//
+// Exposure preview (spec/ui-pages.md "Exposure preview"): every photo has its own exposure in EV
+// (thirds, ±3; 0 = as shot), set with the slider at the right end of the strip and drawn by the
+// renderer (renderer.setExposure: 2^ev before the neutral). Preview only: the NP3 has no exposure,
+// so it is never part of the profile, the history, the share link or the export (the export and
+// link statuses say so while the shown photo is not at 0). A tile off 0 carries an EV badge.
 import { t } from "./i18n.js";
 import { rawThumb } from "./raw-thumb.js";
 import { rawErrorText } from "./editor-core.js";
+
+/** "+0.7 EV", "−1.0 EV", "0 EV" — an exposure in thirds of a stop. */
+export function evText(ev) {
+  if (Math.abs(ev) < 1e-9) return "0 EV";
+  return `${ev > 0 ? "+" : "−"}${Math.abs(ev).toFixed(1)} EV`;
+}
 
 export const MAX_PHOTOS = 6;
 export const isRawFile = (f) => /\.(nef|dng)$/i.test(f.name);
@@ -27,9 +39,13 @@ const el = (tag, cls, text) => {
 
 /** core: the editor core API; hooks: its hooks object; zoom: the desktop zoom (or null). */
 export function createPhotoStrip({ core, hooks, zoom = null }) {
-  const { loader, setStatus, applyEditorFrame, clearFrame } = core;
+  const { loader, setStatus, applyEditorFrame, clearFrame, renderer, renderCurrent } = core;
   const stripEl = document.getElementById("strip");
   if (!stripEl) return null;
+  const tilesEl = document.getElementById("strip-tiles") ?? stripEl;
+  const expBox = document.getElementById("exp-box");
+  const expInput = document.getElementById("exp");
+  const expVal = document.getElementById("exp-val");
   const picker = document.getElementById("file");
   const empty = document.getElementById("empty-drop");
   // { id, file, name, gen, status: "queued" | "decoding" | "ready" | "error", st, error }
@@ -54,7 +70,7 @@ export function createPhotoStrip({ core, hooks, zoom = null }) {
     const note = skipped ? t("Up to {n} photos: {count} not added", { n: MAX_PHOTOS, count: skipped })
                : dups.length ? t("Already in the strip: {name}", { name: dups.map((f) => f.name).join(", ") }) : null;
     if (!take.length) { if (note) setStatus(note, "error"); return queue; }
-    const added = take.map((file) => ({ id: ++seq, file, name: file.name, gen: null, status: "queued", st: null, error: null }));
+    const added = take.map((file) => ({ id: ++seq, file, name: file.name, gen: null, status: "queued", st: null, error: null, ev: 0 }));
     photos.push(...added);
     wantId = added[0].id;
     for (const p of added) queue = queue.then(() => decode(p));
@@ -96,8 +112,46 @@ export function createPhotoStrip({ core, hooks, zoom = null }) {
   // ---------- showing, removing ----------
   function show(p) {
     selectedId = p.id;
+    renderer.setExposure(p.ev);               // the photo's own exposure preview, before the frame is drawn
     applyEditorFrame(p.st, { keepHistory: true });
+    syncExposure();
     render();
+  }
+
+  // ---------- the exposure preview of the shown photo ----------
+  const shown = () => photos.find((x) => x.id === selectedId) ?? null;
+  function syncExposure() {
+    const p = shown();
+    if (!expBox) return;
+    expBox.hidden = !p;
+    const ev = p?.ev ?? 0;
+    expInput.value = String(Math.round(ev * 3));
+    // the track fill up to the value, as the panel sliders (--fill, css/common.css)
+    expInput.style.setProperty("--fill", `${(100 * (Number(expInput.value) + 9) / 18).toFixed(1)}%`);
+    expVal.textContent = evText(ev);
+    expBox.classList.toggle("on", ev !== 0);
+  }
+  let expRaf = 0;
+  function setExposure(ev, { final = true } = {}) {
+    const p = shown();
+    if (!p) return;
+    p.ev = Math.round(ev * 3) / 3;
+    syncExposure();
+    if (renderer.setExposure(p.ev)) {
+      if (final) { cancelAnimationFrame(expRaf); expRaf = 0; renderCurrent(); }
+      else if (!expRaf) expRaf = requestAnimationFrame(() => { expRaf = 0; renderCurrent(); });
+    }
+    if (final) render();                      // the tile's EV badge
+  }
+  if (expInput) {
+    expInput.addEventListener("input", () => setExposure(Number(expInput.value) / 3, { final: false }));
+    expInput.addEventListener("change", () => setExposure(Number(expInput.value) / 3));
+    expInput.addEventListener("dblclick", () => setExposure(0));
+  }
+  /** The note for the export / link statuses while the shown photo is not at 0 EV (lib/transfer.js). */
+  function exportNote() {
+    const ev = shown()?.ev ?? 0;
+    return ev ? t("the exposure preview ({ev}) is not in the NP3", { ev: evText(ev) }) : null;
   }
 
   function select(p) {
@@ -115,6 +169,8 @@ export function createPhotoStrip({ core, hooks, zoom = null }) {
       // the neighbour takes its place: the next decoded photo, else the previous one
       const next = [...photos.slice(i), ...photos.slice(0, i).reverse()].find((x) => x.status === "ready");
       if (next) { show(next); return; }
+      renderer.setExposure(0);
+      syncExposure();
       clearFrame();
       setStatus(t("Open a RAW to see the profile"));
     }
@@ -141,6 +197,11 @@ export function createPhotoStrip({ core, hooks, zoom = null }) {
     }
     const caption = p.status === "error" ? t("RAW error") : p.status === "ready" ? null : t("decoding…");
     if (caption) box.append(el("span", `ph-th-badge${p.status === "error" ? " bad" : ""}`, caption));
+    else if (p.ev) {
+      const b = el("span", "ph-th-badge ev", evText(p.ev));
+      b.title = t("Exposure preview only, not in the NP3");
+      box.append(b);
+    }
     box.title = [p.name, p.error].filter(Boolean).join(" — ");
     const rm = el("button", "ph-th-x", "×");
     rm.type = "button";
@@ -179,9 +240,9 @@ export function createPhotoStrip({ core, hooks, zoom = null }) {
 
   function render() {
     // a focused tile keeps the keyboard focus across the rebuild
-    const focused = stripEl.contains(document.activeElement) ? document.activeElement.dataset?.photoId : null;
-    stripEl.replaceChildren(...photos.map(tile), addTile());
-    if (focused) stripEl.querySelector(`.ph-th[data-photo-id="${focused}"]`)?.focus();
+    const focused = tilesEl.contains(document.activeElement) ? document.activeElement.dataset?.photoId : null;
+    tilesEl.replaceChildren(...photos.map(tile), addTile());
+    if (focused) tilesEl.querySelector(`.ph-th[data-photo-id="${focused}"]`)?.focus();
     if (empty) empty.hidden = photos.length > 0;
   }
   render();
@@ -190,8 +251,9 @@ export function createPhotoStrip({ core, hooks, zoom = null }) {
     add, remove: (id) => { const p = photos.find((x) => x.id === id); if (p) remove(p); },
     select: (id) => { const p = photos.find((x) => x.id === id); if (p) select(p); },
     fileOf: (gen) => photos.find((x) => x.gen === gen)?.file ?? null,
+    setExposure, exportNote,
     /** For the tests: the photos as plain records and the decode queue. */
-    get photos() { return photos.map(({ id, name, status, gen }) => ({ id, name, status, gen, selected: id === selectedId })); },
+    get photos() { return photos.map(({ id, name, status, gen, ev }) => ({ id, name, status, gen, ev, selected: id === selectedId })); },
     get idle() { return queue; },
     get selectedId() { return selectedId; },
     el: stripEl,

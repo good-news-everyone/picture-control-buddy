@@ -38,6 +38,7 @@ export function createEditorZoom({ core, hooks, getFile }) {
   let rawRef = null, rawFile = null;          // state.raw of the current frame and the File it came from
   let afterKey = null;                        // the content key of the "after" render on the canvas
   const layers = { after: null, before: null };   // { cv, rect (frame px), level, wanted, key }
+  let beforeEv = 0;                           // the exposure preview the before layer was rendered at
   let gen = 0;                                // the generation of the latest region request
   let pending = false;                        // a region request is outstanding (a decode, hold or render in flight)
   let timer = 0;
@@ -168,8 +169,9 @@ export function createEditorZoom({ core, hooks, getFile }) {
   // The ROI layer for the visible rectangle `vis` (frame px) at `level`; neutral: the Nikon neutral (before view).
   // Resolves { cv, rect, level, wanted, key } or null (superseded, unsupported, the LUT is still building, ...).
   function renderRoi({ vis, level, neutral, g, key }) {
-    const rr = rawRef, file = rawFile, epoch = hz.epoch;
-    const stale = () => g !== gen || epoch !== hz.epoch || state.raw !== rr || (!neutral && key !== afterKey);
+    const rr = rawRef, file = rawFile, epoch = hz.epoch, ev = renderer.exposure ?? 0;
+    const stale = () => g !== gen || epoch !== hz.epoch || state.raw !== rr || (renderer.exposure ?? 0) !== ev
+      || (!neutral && key !== afterKey);
     const withProfile = (ctl, fn) => {          // the committed profile + LUT size, restoring the main path's state
       const prevN = renderer.lutN, prevCtl = renderer.control;
       renderer.setProfile(ctl);
@@ -307,8 +309,10 @@ export function createEditorZoom({ core, hooks, getFile }) {
   // a frame (the result, the cached final or the neutral) went to the canvas
   function onDrawn() {
     if (!geo || state.raw !== rawRef) return;
-    const k = JSON.stringify([state.control, state.strength]);
-    if (k !== afterKey) {                               // the profile or the strength changed: the "after" layer is stale
+    // the exposure preview changes both layers (the neutral under them): the before layer goes too
+    if ((renderer.exposure ?? 0) !== beforeEv) { beforeEv = renderer.exposure ?? 0; layers.before = null; }
+    const k = JSON.stringify([state.control, state.strength, beforeEv]);
+    if (k !== afterKey) {                               // the profile, the strength or the exposure changed: the "after" layer is stale
       afterKey = k;
       layers.after = null;
       if (!state.showNeutral) cancelPending();

@@ -29,7 +29,10 @@ initLang();
 const hooks = {};   // the desktop zoom (lib/editor-zoom.js) plugs its onDrawn / onFrame in below
 // the Fuji recipes of the starting point load beside the models; without them the select is not shown
 const recipesReady = loadRecipes().catch((e) => { console.warn("starting point: no recipes", e); return []; });
-const core = await createEditorCore({ extraState: { step: "edit" }, hooks });
+// exportNote: the export / link statuses say that the exposure preview of the shown photo is not in the NP3
+let strip = null;
+const core = await createEditorCore({ extraState: { step: "edit" }, hooks,
+                                      transfer: { exportNote: () => strip?.exportNote() ?? null } });
 const { state, setStatus, renderer, loader, panel, hist, curveEditor, blendingView, gradingView,
         beforeAfter, transfer, renderCurrent, getBaseline, setBaseline } = core;
 
@@ -37,7 +40,6 @@ const { state, setStatus, renderer, loader, panel, hist, curveEditor, blendingVi
 // The loader transfers the RAW bytes to its worker, so the zoom's hold re-reads the File of the shown
 // photo: the strip maps a loader generation to it (the frame event carries the generation). The mobile
 // page has no zoom markup and no hooks.
-let strip = null;
 const zoom = core.isMobile ? null : createEditorZoom({ core, hooks, getFile: (gen) => strip?.fileOf(gen) ?? null });
 
 // ---------- the photo strip (desktop: spec/ui-pages.md "Photo strip") ----------
