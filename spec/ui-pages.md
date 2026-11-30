@@ -169,7 +169,8 @@ for photographers, not engineers: plain words, few of them.
   colourful houses, Nikon only, no Fuji pair: the comparisons live on the recipes page) with that recipe
   (`recipes/landing_<key>.jpg`, 640 × 960). Hovering a slide (or, on touch screens, a first tap; a tap elsewhere
   closes it) dims it and splits it into two actions: the upper ~80 % "Compare with the real Fuji →" opens
-  `recipes.html#<recipe-key>`, the lower ~20 % "Download .NP3" downloads `recipes/np3/<Recipe Name>.NP3`; "Download all 8 (.zip)" and "Compare with the real Fuji →" to `recipes.html`;
+  `recipes.html#<recipe-key>`, the lower ~20 % "Download .NP3" downloads `recipes/np3/<Recipe Name>.NP3`; under the
+  buttons the shooting tip (+0.3 EV, Active D-Lighting Low to High) in muted text; "Download all 8 (.zip)" and "Compare with the real Fuji →" to `recipes.html`;
   the slides are static markup, so a new recipe needs a slide here); "Into the camera" (save, copy to
   `NIKON/CUSTOMPC/`, load via Manage Picture Control); FAQ; the author block (a round photo of the author left of
   the heading, `landing/author.jpg` 288 px shown at 144 px / 88 px on phones; GitHub, Ko-fi); the
@@ -202,7 +203,9 @@ maintained by `np3-fit-charts/kit`), each compared with the real Fuji render on 
 
 - **Header and look:** the landing's palette (light and dark), system fonts, header (logo → landing, "← Home",
   language globe, GitHub, Ko-fi / CloudTips for Russian). Title "Eight Fuji recipes for your Nikon." on one line on
-  a desktop; the lede; "Download all 8 (.zip)"; the note "The detailed comparison is made for a computer."
+  a desktop; the lede; the shooting tip in bold with a "+0.3" badge ("For the Fuji recipes, shoot at +0.3 EV with
+  Active D-Lighting from Low to High."); "Download all 8 (.zip)"; the note "The detailed comparison is made for a
+  computer."
 - **Scenes:** markers (DSC_0060, shown first), interior (DSC_0063, cropped on the right before the TV), yellows
   (DSC_0075); a segmented switch, no heading. The record covers scene (DSC_0062) is not used: copyrighted
   cover art. Portraits may come later.
@@ -229,8 +232,10 @@ maintained by `np3-fit-charts/kit`), each compared with the real Fuji render on 
   (rounded) value is bold. Reason for the bounds: about 1 ΔE2000 is noticeable on flat swatches side by side.
 - **Downloads:** "Download <Recipe>.NP3" (primary) and the text link "Open in the editor →"
   (`picture-control-editor.html?np3=…`, see "Share links") at the bottom of the block; "How they were made and how
-  to install them on a Nikon" (collapsible: the Fuji settings, Zf with Active D-Lighting off, other EXPEED 7 bodies
-  unchecked, install steps and the PICCON01.NP3 renaming fallback); the trademark footer (Fujifilm and Nikon).
+  to install them on a Nikon" (collapsible: the Fuji settings; fitted on the Zf on test shots with Active D-Lighting
+  off, why +0.3 EV and ADL Low–High — a Fuji JPEG is ~0.6 EV darker in the midtones than Nikon Neutral at the same
+  exposure and the profiles repeat it, ADL lifts the shadows, slightly lighter and softer than the Fuji; other EXPEED 7
+  bodies unchecked; install steps and the PICCON01.NP3 renaming fallback); the trademark footer (Fujifilm and Nikon).
 - **Spacing:** one 16 px step between the blocks and inside the comparison block.
 - **Copy:** Russian in the author's first person, "ты" to the reader; brand names in Latin (Fuji, Nikon), "Zf".
 - **Languages:** EN / RU / DE / FR, the landing's rules; dictionaries `lib/i18n-recipes-{ru,de,fr}.js` (one key set,

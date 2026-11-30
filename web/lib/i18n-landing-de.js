@@ -125,4 +125,5 @@ export default {
   "{recipe} on the Nikon Zf": "{recipe} auf der Nikon Zf",
   "The author": "Der Autor",
   "Download .NP3": ".NP3 herunterladen",
+  "For the Fuji recipes, shoot at +0.3 EV with Active D-Lighting from Low to High.": "Mit den Fuji-Rezepten fotografierst du am besten mit +0,3 EV und Active D-Lighting zwischen Low und High.",
 };
