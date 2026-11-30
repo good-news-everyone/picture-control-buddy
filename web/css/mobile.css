@@ -70,6 +70,7 @@ details.grp { display: none; border-top: 0; padding: 0; }
 details.grp.active { display: block; }
 details.grp > summary { display: none; }
 #panel input[type="text"], #fit-name { font-size: 16px; min-height: 44px; }
+#p-start { font-size: 16px; min-height: 44px; }   /* the starting point: a touch-size select */
 #p-name { width: 100%; margin: 2px 0; }
 
 /* ---------- slider rows (the common row of spec/ui-mobile.md; the same for Basic, Details,

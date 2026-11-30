@@ -62,6 +62,26 @@ Fitting a profile to JPEG targets and editing an NP3 on a RAW are **different fl
   Export NP3, Copy link) and the icon row (i) / GitHub / language. The hotkeys sit behind (i), as
   in the wizard.
 
+### Starting point
+
+Decided 2026-11-30. The Profile group of the panel starts with a "Starting point" select above the name (both editor
+pages; `lib/start-point.js`, mounted into `#start-slot` of `panels.js` by `lib/editor-app.js`; the wizard leaves the
+slot empty): **Neutral** (the default: the NP3 defaults, every slider at zero, the old behaviour) and, in the group
+"Fuji X100V recipes", the eight recipes of `recipes/recipes.json` (the recipes page's profiles, names in English).
+
+- **The recipe is the baseline** (`state.baseline = { versionId: "recipe:<key>", control, recipe: true }`, as a fit
+  version is in the wizard): Reset, the group resets, a double click / double tap on a slider and the changed marks
+  (desktop marks, mobile tool dots) go back to / compare against the recipe. Reset also returns the strength to 100%.
+  The mobile Reset confirmation names the recipe ("All settings return to the Classic Chrome recipe…").
+- **Choosing** replaces the whole profile at strength 100% and is one finished action: Ctrl+Z / Undo returns the previous
+  profile together with its starting point (history snapshots carry `start`, the baseline id; core hooks
+  `snapshotExtra` / `applyExtra`). The name follows the starting point while it is a default one (NPF-MANUAL or a recipe
+  name); a name the user typed is kept.
+- **Import and links:** an NP3 import or a `?np3=` link selects the recipe whose fields it matches exactly (the recipes
+  page's "Open in the editor", a recipe exported unchanged); anything else gets Neutral (core hook `onImported`).
+  A share link of an edited recipe therefore opens against Neutral.
+- `recipes.json` loads beside the models; when it fails, the select is not shown and the editor works as before.
+
 ### Project name
 
 Decided 2026-11-24. The desktop editor and the wizard show the project name at the top of the

@@ -136,4 +136,10 @@ export default {
   "Wheel — zoom, drag — pan, double click — 100% / fit, Z — 100%, 0 — fit": "Колесо — масштаб, перетаскивание — сдвиг, двойной клик — 100% / вписать, Z — 100%, 0 — вписать",
   "Picture Control Buddy — home page": "Picture Control Buddy — на главную",
   "Hotkeys": "Горячие клавиши",
+  // the starting point (lib/start-point.js)
+  "Starting point": "Отправная точка",
+  "Neutral": "Нейтральный",
+  "Fuji X100V recipes": "Рецепты Fuji X100V",
+  "Starting point: {name}": "Отправная точка: {name}",
+  "All settings return to the {name} recipe. The name is kept. You can undo it.": "Все настройки вернутся к рецепту {name}. Название сохранится. Это можно отменить.",
 };
