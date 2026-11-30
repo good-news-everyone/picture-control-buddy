@@ -122,5 +122,6 @@ export default {
   "Previous recipe": "Предыдущий рецепт",
   "Next recipe": "Следующий рецепт",
   "Recipe {n}": "Рецепт {n}",
-  "{recipe}: Fujifilm X100V on the left, Nikon Zf on the right": "{recipe}: слева Fujifilm X100V, справа Nikon Zf",
+  "{recipe} on the Nikon Zf": "{recipe} на Nikon Zf",
+  "The author": "Автор",
 };

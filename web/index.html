@@ -224,8 +224,8 @@ section.block { padding: 56px 0; border-top: 1px solid var(--line); }
 .card-path { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 32px; }
 
 /* ---------- Fuji recipes teaser (the full page: recipes.html) ---------- */
-.shot.split { position: relative; display: block; }
-.shot.split::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; background: #fff; box-shadow: 0 0 8px rgba(0,0,0,.35); }
+.look .shot { display: block; }
+@media (max-width: 720px) { .look .shot { width: min(62vw, 320px); } .look { max-width: min(62vw, 320px); } }
 .look figcaption b { font: 700 19px var(--display); }
 .looks-acts { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; margin-top: 28px; }
 .looks-acts .btn { background: var(--accent); color: var(--accent-ink); }
@@ -255,6 +255,10 @@ section.block { padding: 56px 0; border-top: 1px solid var(--line); }
 .made { background: var(--ink); color: var(--paper); border-radius: 30px; padding: 48px; display: grid; grid-template-columns: 1.2fr 1fr; gap: 40px; align-items: center; margin: 24px 0 32px; }
 .made h2 { font-size: clamp(32px, 4vw, 48px); line-height: 1.02; font-weight: 800; }
 .made p { opacity: .75; margin-top: 14px; max-width: 42ch; }
+.made .author { display: flex; align-items: center; gap: 24px; }
+.made .avatar { width: 144px; height: 144px; flex: none; border-radius: 50%; object-fit: cover;
+  box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 14%, transparent); }
+@media (max-width: 560px) { .made .author { gap: 16px; } .made .avatar { width: 88px; height: 88px; } }
 .made .acts { display: grid; gap: 12px; }
 .made .who { display: flex; align-items: center; gap: 14px; background: color-mix(in srgb, currentColor 9%, transparent); border-radius: 18px; padding: 14px 18px; text-decoration: none; }
 .made .who svg { width: 34px; height: 34px; flex: none; }
@@ -444,35 +448,35 @@ section.block { padding: 56px 0; border-top: 1px solid var(--line); }
     <div class="carousel" aria-roledescription="carousel" aria-label="Fuji recipes" data-i18n-aria="Fuji recipes">
       <div class="track" id="looks-track" tabindex="0">
         <figure class="slide look">
-          <a class="shot split" style="--ar:960/632" href="recipes.html#astia-soft"><img src="recipes/DSC_0060_astia_soft_split.jpg" alt="Astia Soft: Fujifilm X100V on the left, Nikon Zf on the right" data-i18n-alt="{recipe}: Fujifilm X100V on the left, Nikon Zf on the right" data-i18n-vars='{"recipe":"Astia Soft"}' loading="lazy"><span class="tag l">Fuji</span><span class="tag r">Nikon</span></a>
+          <a class="shot" style="--ar:2/3" href="recipes.html#astia-soft"><img src="recipes/landing_astia_soft.jpg" alt="Astia Soft on the Nikon Zf" data-i18n-alt="{recipe} on the Nikon Zf" data-i18n-vars='{"recipe":"Astia Soft"}' loading="lazy"></a>
           <figcaption><b>Astia Soft</b></figcaption>
         </figure>
         <figure class="slide look">
-          <a class="shot split" style="--ar:960/632" href="recipes.html#classic-chrome"><img src="recipes/DSC_0060_classic_chrome_split.jpg" alt="Classic Chrome: Fujifilm X100V on the left, Nikon Zf on the right" data-i18n-alt="{recipe}: Fujifilm X100V on the left, Nikon Zf on the right" data-i18n-vars='{"recipe":"Classic Chrome"}' loading="lazy"><span class="tag l">Fuji</span><span class="tag r">Nikon</span></a>
+          <a class="shot" style="--ar:2/3" href="recipes.html#classic-chrome"><img src="recipes/landing_classic_chrome.jpg" alt="Classic Chrome on the Nikon Zf" data-i18n-alt="{recipe} on the Nikon Zf" data-i18n-vars='{"recipe":"Classic Chrome"}' loading="lazy"></a>
           <figcaption><b>Classic Chrome</b></figcaption>
         </figure>
         <figure class="slide look">
-          <a class="shot split" style="--ar:960/632" href="recipes.html#classic-neg"><img src="recipes/DSC_0060_classic_neg_split.jpg" alt="Classic Neg: Fujifilm X100V on the left, Nikon Zf on the right" data-i18n-alt="{recipe}: Fujifilm X100V on the left, Nikon Zf on the right" data-i18n-vars='{"recipe":"Classic Neg"}' loading="lazy"><span class="tag l">Fuji</span><span class="tag r">Nikon</span></a>
+          <a class="shot" style="--ar:2/3" href="recipes.html#classic-neg"><img src="recipes/landing_classic_neg.jpg" alt="Classic Neg on the Nikon Zf" data-i18n-alt="{recipe} on the Nikon Zf" data-i18n-vars='{"recipe":"Classic Neg"}' loading="lazy"></a>
           <figcaption><b>Classic Neg</b></figcaption>
         </figure>
         <figure class="slide look">
-          <a class="shot split" style="--ar:960/632" href="recipes.html#eterna"><img src="recipes/DSC_0060_eterna_split.jpg" alt="Eterna: Fujifilm X100V on the left, Nikon Zf on the right" data-i18n-alt="{recipe}: Fujifilm X100V on the left, Nikon Zf on the right" data-i18n-vars='{"recipe":"Eterna"}' loading="lazy"><span class="tag l">Fuji</span><span class="tag r">Nikon</span></a>
+          <a class="shot" style="--ar:2/3" href="recipes.html#eterna"><img src="recipes/landing_eterna.jpg" alt="Eterna on the Nikon Zf" data-i18n-alt="{recipe} on the Nikon Zf" data-i18n-vars='{"recipe":"Eterna"}' loading="lazy"></a>
           <figcaption><b>Eterna</b></figcaption>
         </figure>
         <figure class="slide look">
-          <a class="shot split" style="--ar:960/632" href="recipes.html#pro-neg-hi"><img src="recipes/DSC_0060_pro_neg_hi_split.jpg" alt="Pro Neg Hi: Fujifilm X100V on the left, Nikon Zf on the right" data-i18n-alt="{recipe}: Fujifilm X100V on the left, Nikon Zf on the right" data-i18n-vars='{"recipe":"Pro Neg Hi"}' loading="lazy"><span class="tag l">Fuji</span><span class="tag r">Nikon</span></a>
+          <a class="shot" style="--ar:2/3" href="recipes.html#pro-neg-hi"><img src="recipes/landing_pro_neg_hi.jpg" alt="Pro Neg Hi on the Nikon Zf" data-i18n-alt="{recipe} on the Nikon Zf" data-i18n-vars='{"recipe":"Pro Neg Hi"}' loading="lazy"></a>
           <figcaption><b>Pro Neg Hi</b></figcaption>
         </figure>
         <figure class="slide look">
-          <a class="shot split" style="--ar:960/632" href="recipes.html#pro-neg-std"><img src="recipes/DSC_0060_pro_neg_std_split.jpg" alt="Pro Neg Std: Fujifilm X100V on the left, Nikon Zf on the right" data-i18n-alt="{recipe}: Fujifilm X100V on the left, Nikon Zf on the right" data-i18n-vars='{"recipe":"Pro Neg Std"}' loading="lazy"><span class="tag l">Fuji</span><span class="tag r">Nikon</span></a>
+          <a class="shot" style="--ar:2/3" href="recipes.html#pro-neg-std"><img src="recipes/landing_pro_neg_std.jpg" alt="Pro Neg Std on the Nikon Zf" data-i18n-alt="{recipe} on the Nikon Zf" data-i18n-vars='{"recipe":"Pro Neg Std"}' loading="lazy"></a>
           <figcaption><b>Pro Neg Std</b></figcaption>
         </figure>
         <figure class="slide look">
-          <a class="shot split" style="--ar:960/632" href="recipes.html#provia-standard"><img src="recipes/DSC_0060_provia_standard_split.jpg" alt="Provia Standard: Fujifilm X100V on the left, Nikon Zf on the right" data-i18n-alt="{recipe}: Fujifilm X100V on the left, Nikon Zf on the right" data-i18n-vars='{"recipe":"Provia Standard"}' loading="lazy"><span class="tag l">Fuji</span><span class="tag r">Nikon</span></a>
+          <a class="shot" style="--ar:2/3" href="recipes.html#provia-standard"><img src="recipes/landing_provia_standard.jpg" alt="Provia Standard on the Nikon Zf" data-i18n-alt="{recipe} on the Nikon Zf" data-i18n-vars='{"recipe":"Provia Standard"}' loading="lazy"></a>
           <figcaption><b>Provia Standard</b></figcaption>
         </figure>
         <figure class="slide look">
-          <a class="shot split" style="--ar:960/632" href="recipes.html#velvia-vivid"><img src="recipes/DSC_0060_velvia_vivid_split.jpg" alt="Velvia Vivid: Fujifilm X100V on the left, Nikon Zf on the right" data-i18n-alt="{recipe}: Fujifilm X100V on the left, Nikon Zf on the right" data-i18n-vars='{"recipe":"Velvia Vivid"}' loading="lazy"><span class="tag l">Fuji</span><span class="tag r">Nikon</span></a>
+          <a class="shot" style="--ar:2/3" href="recipes.html#velvia-vivid"><img src="recipes/landing_velvia_vivid.jpg" alt="Velvia Vivid on the Nikon Zf" data-i18n-alt="{recipe} on the Nikon Zf" data-i18n-vars='{"recipe":"Velvia Vivid"}' loading="lazy"></a>
           <figcaption><b>Velvia Vivid</b></figcaption>
         </figure>
       </div>
@@ -520,7 +524,10 @@ section.block { padding: 56px 0; border-top: 1px solid var(--line); }
 
   <section class="made">
     <div>
-      <h2 data-i18n="Made by one photographer, in the evenings.">Made by one photographer, in the evenings.</h2>
+      <div class="author">
+        <img class="avatar" src="landing/author.jpg" width="144" height="144" alt="The author" data-i18n-alt="The author" loading="lazy">
+        <h2 data-i18n="Made by one photographer, in the evenings.">Made by one photographer, in the evenings.</h2>
+      </div>
       <p data-i18n="I wanted my JPEGs to look like my edits without opening a laptop after every walk. If it helps you too, a star or a coffee keeps it going.">I wanted my JPEGs to look like my edits without opening a laptop after every walk. If it helps you too, a star or a coffee keeps it going.</p>
     </div>
     <div class="acts">
