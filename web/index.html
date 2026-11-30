@@ -243,7 +243,10 @@ section.block { padding: 56px 0; border-top: 1px solid var(--line); }
 .looks-acts { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; margin-top: 28px; }
 .looks-acts .btn { background: var(--accent); color: var(--accent-ink); }
 .looks-acts .btn svg { width: 18px; height: 18px; }
-.looks-tip { margin-top: 18px; color: var(--muted); font-size: 15px; }
+.looks-tip { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 18px; color: var(--muted); font-size: 15px; }
+.looks-tip .chips { display: inline-flex; gap: 6px; flex: none; }
+.looks-tip > span:last-child { flex: 1 1 320px; }
+.looks-tip .chip { padding: 3px 9px; border-radius: 999px; background: var(--soft); color: var(--ink); font: 700 13px var(--body); white-space: nowrap; }
 .looks-acts .more { color: var(--accent-text); font-weight: 600; text-decoration: none; }
 .looks-acts .more:hover { text-decoration: underline; text-underline-offset: 3px; }
 
@@ -507,7 +510,7 @@ section.block { padding: 56px 0; border-top: 1px solid var(--line); }
       </a>
       <a class="more" id="to-recipes-page" href="recipes.html"><span data-i18n="Compare with the real Fuji">Compare with the real Fuji</span> →</a>
     </div>
-    <p class="looks-tip" data-i18n="For the Fuji recipes, shoot at +0.3 EV with Active D-Lighting from Low to High.">For the Fuji recipes, shoot at +0.3 EV with Active D-Lighting from Low to High.</p>
+    <p class="looks-tip"><span class="chips" aria-hidden="true"><b class="chip">+0.3 EV</b><b class="chip">ADL Low–High</b></span><span data-i18n="For the Fuji recipes, shoot at +0.3 EV with Active D-Lighting from Low to High.">For the Fuji recipes, shoot at +0.3 EV with Active D-Lighting from Low to High.</span></p>
   </section>
 
   <section class="block" id="camera">
