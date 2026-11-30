@@ -17,6 +17,7 @@ import { scaled } from "./strength.js";
 import { loadModel as loadNeutral } from "./neutral.js";
 import { fetchModel } from "./profile.js";
 import { fetchDetail } from "./detail.js";
+import { fetchAdl } from "./adl.js";
 import { Renderer } from "./renderer.js";
 import { createRawLoader } from "./loader.js";
 import { t, applyI18n, i18nSet } from "./i18n.js";
@@ -282,13 +283,14 @@ export async function createEditorCore({ extraState = {}, statusIds = [], hooks 
 
   // ---------- models ----------
   setStatus(t("loading models…"), "progress");
-  const [dev, profile, detail] = await Promise.all([
+  const [dev, profile, detail, , adl] = await Promise.all([
     loadNeutral(),          // model/dev.json + dev_lut.bin
     fetchModel("model"),    // model/profile.json + profile.bin
     fetchDetail(""),        // model/detail.json + detail.bin
     fetch("model/wbmap.json").then((r) => r.json()).then((j) => setWbMapWeights(j.weights)),
+    fetchAdl(""),           // model/adl.json: the ADL preview (lib/adl.js); null = no preview
   ]);
-  renderer = new Renderer(gl, { dev, profile, detail }, { develop: () => pendingFrame });
+  renderer = new Renderer(gl, { dev, profile, detail, adl }, { develop: () => pendingFrame });
 
   // Applies a ready frame to the editor (the loader's editor path and the wizard entering the
   // editor from a pair share it — the frame is already decoded, develop is not called).
