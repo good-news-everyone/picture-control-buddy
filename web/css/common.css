@@ -7,6 +7,9 @@
   color-scheme: dark;
   --bg: #262626; --panel: #1e1e1e; --line: #3a3a3a; --text: #d6d6d6; --dim: #8c8c8c;
   --accent: #e6e6e6; --bad: #e07a6a; --ok: #9cc79a;
+  /* the photo strip at the bottom of the viewer (the editor's #strip, the wizard's #cmp-top): darker
+     than the side panels, as a film strip in photo editors */
+  --strip: #141414;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);

@@ -65,7 +65,8 @@ Fitting a profile to JPEG targets and editing an NP3 on a RAW are **different fl
 ### Photo strip
 
 Decided 2026-11-30 (desktop page only; the mobile page keeps one RAW and its "+" button). Modelled on the wizard's pair
-strip (Compare screen): a row over the viewer (`#strip` in `#center`, `lib/photo-strip.js`) of up to **six** RAWs.
+strip (Compare screen): a dark film strip along the bottom of the viewer (`#strip` in `#center`, `lib/photo-strip.js`;
+background `--strip`, darker than the side panels, moved down 2026-11-30 as in photo editors) of up to **six** RAWs.
 
 - **Tiles:** a quick RAW thumbnail (`lib/raw-thumb.js`, shared with the wizard; long side 72 px), the shown photo with
   the accent border, "decoding…" on a photo waiting for or in the decoder, "RAW error" on one that failed (it stays

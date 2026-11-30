@@ -1,7 +1,7 @@
 // The Comparison screen (spec/ui.md step 2, spec/ui-plan.md §4 stage 4): the fitted render
 // next to the decoded target — side by side or a curtain, with a shared zoom/pan; the strength
 // slider. One current profile, no version history (decision #12). Since stage 13 (spec/ui.md decision #11) it is the hub after
-// the first fit: the strip at the top is the pair list (every pair a tile: active = in the
+// the first fit: the strip along the bottom is the pair list (every pair a tile: active = in the
 // selected version, dimmed otherwise; × removes a pair; the whole strip takes RAW drops, an
 // inactive tile takes its JPEG), the color coverage sits above Versions and Refit at the
 // bottom of the side panel.

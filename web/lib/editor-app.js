@@ -1,5 +1,5 @@
 // The profile editor (spec/ui-pages.md): the entry of picture-control-editor.html and
-// picture-control-editor-mobile.html. Desktop: up to six RAWs in the photo strip above the viewer
+// picture-control-editor-mobile.html. Desktop: up to six RAWs in the photo strip along the bottom of the viewer
 // (lib/photo-strip.js; the + tile, the empty-state button or a drop anywhere on the page), one
 // shown at a time under one profile; mobile: one RAW at a time. All NP3 tools on the editor core (lib/editor-core.js), NP3 import / export /
 // share link, resets to the neutral defaults (spec/ui.md decision #2, the standalone
