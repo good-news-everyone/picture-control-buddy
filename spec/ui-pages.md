@@ -126,7 +126,9 @@ for photographers, not engineers: plain words, few of them.
   2026-11-30: "Eight Fuji looks, ready for your Nikon."; a horizontal carousel like the screenshot one — previous /
   next, dots, ←/→ — with one portrait slide per recipe: the NX Studio render of one extra frame (`renders/sa/DSC_6972.NEF`,
   colourful houses, Nikon only, no Fuji pair: the comparisons live on the recipes page) with that recipe
-  (`recipes/landing_<key>.jpg`, 640 × 960), each slide linking to `recipes.html#<recipe-key>`; "Download all 8 (.zip)" and "Compare with the real Fuji →" to `recipes.html`;
+  (`recipes/landing_<key>.jpg`, 640 × 960). Hovering a slide (or, on touch screens, a first tap; a tap elsewhere
+  closes it) dims it and splits it into two actions: the upper ~80 % "Compare with the real Fuji →" opens
+  `recipes.html#<recipe-key>`, the lower ~20 % "Download .NP3" downloads `recipes/np3/<Recipe Name>.NP3`; "Download all 8 (.zip)" and "Compare with the real Fuji →" to `recipes.html`;
   the slides are static markup, so a new recipe needs a slide here); "Into the camera" (save, copy to
   `NIKON/CUSTOMPC/`, load via Manage Picture Control); FAQ; the author block (a round photo of the author left of
   the heading, `landing/author.jpg` 288 px shown at 144 px / 88 px on phones; GitHub, Ko-fi); the

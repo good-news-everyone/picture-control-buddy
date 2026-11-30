@@ -928,10 +928,13 @@ export async function runLevel8e({ browser, port, report, skip }) {
       cta: document.getElementById("to-recipes")?.getAttribute("href"),
       page: document.getElementById("to-recipes-page")?.getAttribute("href"),
       zip: document.getElementById("recipes-zip")?.getAttribute("href"),
-      slides: document.querySelectorAll("#looks-track .slide a[href^='recipes.html#'] img").length,
+      slides: document.querySelectorAll("#looks-track .slide img").length,
+      compare: document.querySelectorAll("#looks-track .look-cmp[href^='recipes.html#']").length,
+      download: [...document.querySelectorAll("#looks-track .look-dl[download]")].filter((a) => /^recipes\/np3\/.+\.NP3$/.test(a.getAttribute("href"))).length,
     }));
     report(entry.cta === "#recipes" && entry.page === "recipes.html" && entry.zip === "recipes/fuji-recipes-nikon-zf.zip"
-           && entry.slides === 8, `8e landing: the Fuji recipes link, the recipe carousel and the archive (${JSON.stringify(entry)})`);
+           && entry.slides === 8 && entry.compare === 8 && entry.download === 8,
+      `8e landing: the Fuji recipes link, the recipe carousel (compare / download on each slide) and the archive (${JSON.stringify(entry)})`);
     reqs.length = 0;
     await rp.goto(`http://127.0.0.1:${port}/web/recipes.html#eterna`);
     await rp.waitForFunction("window.__recipes && document.getElementById('de').textContent.startsWith('ΔE')",

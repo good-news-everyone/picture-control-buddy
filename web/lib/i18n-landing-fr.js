@@ -124,4 +124,5 @@ export default {
   "Recipe {n}": "Recette {n}",
   "{recipe} on the Nikon Zf": "{recipe} sur le Nikon Zf",
   "The author": "L’auteur",
+  "Download .NP3": "Télécharger le .NP3",
 };
