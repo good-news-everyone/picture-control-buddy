@@ -85,11 +85,13 @@ background `--strip`, darker than the side panels, moved down 2026-11-30 as in p
 
 ### Exposure preview
 
-Decided 2026-11-30 (desktop page, with the photo strip). Every photo of the strip has its own exposure in EV:
-a slider at the right end of the strip ("Exposure of this photo", −3…+3 EV in thirds, 0 = as shot, double-click
-back to 0), the value beside it ("+0.7 EV", amber while not 0) and an EV badge on the tile.
+Decided 2026-11-30 (desktop page, with the photo strip). Every photo of the strip has its own exposure in EV, set
+in the panel group **"Exposure (for preview only)"** right under Profile (open, shown while a photo is shown; built
+by `lib/photo-strip.js`): the slider "Exposure of this photo" (−3…+3 EV in thirds, 0 = as shot, double-click back
+to 0), the value beside it ("+0.7 EV", amber while not 0), the group's changed mark and reset like the profile
+groups, and an EV badge on the photo's tile. The profile's Reset does not touch it.
 
-- **Preview only, never in the recipe.** The NP3 has no exposure. The slider is outside the profile panel, its
+- **Preview only, never in the recipe.** The NP3 has no exposure. The group title says so, its
   note says "Preview only. Not saved in the recipe (NP3): set exposure compensation on the camera.", it is not
   in the edit history, the share link or the export; Export NP3 and Copy link add "— the exposure preview
   (+1.0 EV) is not in the NP3" to their status while the shown photo is not at 0 (`transfer.js exportNote`).

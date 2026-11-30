@@ -157,4 +157,5 @@ export default {
   "Preview only. Not saved in the recipe (NP3): set exposure compensation on the camera.": "Только для просмотра. В рецепт (NP3) не сохраняется: поправку экспозиции ставь на камере.",
   "the exposure preview ({ev}) is not in the NP3": "экспозиция просмотра ({ev}) в NP3 не входит",
   "Exposure preview only, not in the NP3": "Экспозиция только для просмотра, в NP3 не входит",
+  "Exposure (for preview only)": "Экспозиция (только для просмотра)",
 };

@@ -13,13 +13,14 @@
 // fileOf(gen) maps a loader generation to it.
 //
 // Exposure preview (spec/ui-pages.md "Exposure preview"): every photo has its own exposure in EV
-// (thirds, ±3; 0 = as shot), set with the slider at the right end of the strip and drawn by the
-// renderer (renderer.setExposure: 2^ev before the neutral). Preview only: the NP3 has no exposure,
+// (thirds, ±3; 0 = as shot), set in the panel group "Exposure (for preview only)" right under
+// Profile (built here, shown while a photo is) and drawn by the renderer (renderer.setExposure: 2^ev before the neutral). Preview only: the NP3 has no exposure,
 // so it is never part of the profile, the history, the share link or the export (the export and
 // link statuses say so while the shown photo is not at 0). A tile off 0 carries an EV badge.
 import { t } from "./i18n.js";
 import { rawThumb } from "./raw-thumb.js";
 import { rawErrorText } from "./editor-core.js";
+import { resetButton, setChanged } from "./mark.js";
 
 /** "+0.7 EV", "−1.0 EV", "0 EV" — an exposure in thirds of a stop. */
 export function evText(ev) {
@@ -43,9 +44,7 @@ export function createPhotoStrip({ core, hooks, zoom = null }) {
   const stripEl = document.getElementById("strip");
   if (!stripEl) return null;
   const tilesEl = document.getElementById("strip-tiles") ?? stripEl;
-  const expBox = document.getElementById("exp-box");
-  const expInput = document.getElementById("exp");
-  const expVal = document.getElementById("exp-val");
+  const { box: expBox, input: expInput, val: expVal, reset: expReset } = buildExposureGroup();
   const picker = document.getElementById("file");
   const empty = document.getElementById("empty-drop");
   // { id, file, name, gen, status: "queued" | "decoding" | "ready" | "error", st, error }
@@ -125,11 +124,11 @@ export function createPhotoStrip({ core, hooks, zoom = null }) {
     if (!expBox) return;
     expBox.hidden = !p;
     const ev = p?.ev ?? 0;
+    setChanged(expBox, ev !== 0, expReset);   // the group's changed mark and its reset, as the profile groups
     expInput.value = String(Math.round(ev * 3));
     // the track fill up to the value, as the panel sliders (--fill, css/common.css)
     expInput.style.setProperty("--fill", `${(100 * (Number(expInput.value) + 9) / 18).toFixed(1)}%`);
     expVal.textContent = evText(ev);
-    expBox.classList.toggle("on", ev !== 0);
   }
   let expRaf = 0;
   function setExposure(ev, { final = true } = {}) {
@@ -148,6 +147,35 @@ export function createPhotoStrip({ core, hooks, zoom = null }) {
     expInput.addEventListener("change", () => setExposure(Number(expInput.value) / 3));
     expInput.addEventListener("dblclick", () => setExposure(0));
   }
+  // The panel group right under Profile: the slider, its value and the note that it is not in the NP3.
+  function buildExposureGroup() {
+    const mk = (tag, attrs = {}, text = null) => {
+      const e = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+      if (text != null) e.textContent = text;
+      return e;
+    };
+    const box = mk("details", { class: "grp", "data-group": "exposure", hidden: "" });
+    box.open = true;
+    const summary = mk("summary", {});
+    summary.append(mk("span", { "data-i18n": "Exposure (for preview only)" }, t("Exposure (for preview only)")));
+    const reset = resetButton("Reset group", () => setExposure(0));
+    summary.append(reset);
+    const input = mk("input", { type: "range", id: "exp", min: "-9", max: "9", step: "1", value: "0",
+      title: t("Double-click: back to the exposure as shot"), "data-i18n-title": "Double-click: back to the exposure as shot" });
+    const val = mk("span", { id: "exp-val" }, "0 EV");
+    const top = mk("div", { class: "top" });
+    top.append(mk("label", { class: "lbl", for: "exp", "data-i18n": "Exposure of this photo" }, t("Exposure of this photo")), val);
+    const ctl = mk("div", { class: "ctl" });
+    ctl.append(top, input);
+    const note = mk("div", { class: "exp-note", "data-i18n": "Preview only. Not saved in the recipe (NP3): set exposure compensation on the camera." },
+      t("Preview only. Not saved in the recipe (NP3): set exposure compensation on the camera."));
+    box.append(summary, ctl, note);
+    const profile = document.querySelector('#panel-scroll details.grp[data-group="strength"]');
+    if (profile) profile.after(box); else document.getElementById("panel-scroll")?.prepend(box);
+    return { box, input, val, reset };
+  }
+
   /** The note for the export / link statuses while the shown photo is not at 0 EV (lib/transfer.js). */
   function exportNote() {
     const ev = shown()?.ev ?? 0;

@@ -152,4 +152,5 @@ export default {
   "Preview only. Not saved in the recipe (NP3): set exposure compensation on the camera.": "Aperçu uniquement. Non enregistré dans la recette (NP3) : réglez la correction d’exposition sur l’appareil.",
   "the exposure preview ({ev}) is not in the NP3": "l’exposition d’aperçu ({ev}) n’est pas dans le NP3",
   "Exposure preview only, not in the NP3": "Exposition d’aperçu uniquement, absente du NP3",
+  "Exposure (for preview only)": "Exposition (aperçu uniquement)",
 };
