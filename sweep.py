@@ -228,13 +228,15 @@ ADL_FRAMES = ("DSC_7100", "DSC_7030", "DSC_6969", "DSC_7072", "DSC_7181", "DSC_6
               "DSC_6132", "DSC_6582", "DSC_6702", "DSC_6299", "DSC_5940",            # camera Normal
               "DSC_4918", "DSC_4985", "DSC_5210")                                    # camera Low
 ADL_VALUES = (0, 2, 3, 4, 7)                  # Off, Low, Normal, High, Extra high (ADL_LEVELS)
-ADL_MANUAL_FRAME = "DSC_7100"
-ADL_MANUAL = ("LOW", "NORMAL", "HIGH", "XHIGH")
+# copies on which the level is set by hand in NX: DSC_7100 (camera Off) at every level gave ADL_LEVELS; Off on two
+# frames shot with ADL on (Normal, Low): value 0 written by us renders as shot there, so NX's own Off is needed
+ADL_MANUAL = (("DSC_7100", "LOW"), ("DSC_7100", "NORMAL"), ("DSC_7100", "HIGH"), ("DSC_7100", "XHIGH"),
+              ("DSC_6132", "OFF"), ("DSC_4918", "OFF"))
 
 
 def adl_pack(folder: str = "adl") -> str:
     """Hard links of the frames, each with the neutral profile and the sidecar ADL value v (`<stem>-ADL<v>.NEF`),
-    and `<ADL_MANUAL_FRAME>-SET-<LEVEL>.NEF` copies on which the level was set by hand in NX: their sidecars gave
+    and `<stem>-SET-<LEVEL>.NEF` copies (ADL_MANUAL) on which the level is set by hand in NX: their sidecars gave
     ADL_LEVELS, and their renders check ours (a sidecar NX already wrote is never overwritten)."""
     dest = os.path.join(ROOT, folder)
     side = os.path.join(dest, "NKSC_PARAM")
@@ -262,8 +264,8 @@ def adl_pack(folder: str = "adl") -> str:
     for stem in ADL_FRAMES:
         for v in ADL_VALUES:
             one(stem, f"{stem}-ADL{v}.NEF", v)
-    for level in ADL_MANUAL:
-        one(ADL_MANUAL_FRAME, f"{ADL_MANUAL_FRAME}-SET-{level}.NEF", None)
+    for stem, level in ADL_MANUAL:
+        one(stem, f"{stem}-SET-{level}.NEF", None)
     json.dump(made, open(os.path.join(dest, "manifest.json"), "w"), ensure_ascii=False, indent=1)
     return dest
 
