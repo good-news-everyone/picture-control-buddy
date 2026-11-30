@@ -108,7 +108,8 @@ Radii sigma in full-frame pixels (6048), the g table over tone is separate for p
 - ADL is applied in NX Studio when rendering a NEF shot with ADL.
 - It changes lightness differently on different scenes, it cannot be compensated in NP3.
 - The effect on FIT2: dE 7.23 with ADL and 5.13 without it, the shots are 5-7 L* brighter than the target.
-- To match the targets, the development is trained with ADL "as shot": NX exports must not turn ADL off, see [memory/adl-as-shot.md](memory/adl-as-shot.md).
+- The development is trained on NX exports with ADL Off (sidecar value 1; until 2026-11-30 this was believed to be "as shot"), see [memory/adl-as-shot.md](memory/adl-as-shot.md).
+- NX's ADL on top of Off (the `renders/sweep/adl` pack, `research/adl/`): a lift of shadows and midtones that fades in the highlights, about +0.15 / +0.5 / +0.8–1.0 / +1.0–1.3 stop for Low / Normal / High / Extra high, partly local (it depends on the neighbourhood at ~3% of the frame). The same from NX's Off on frames shot with ADL on.
 
 ## The on-screen chart: what it does not show
 
