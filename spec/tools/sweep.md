@@ -30,7 +30,8 @@ python3 sweep.py adl          # 19 frames x ADL Off / Low / Normal / High / Extr
 Each pack is a folder under `renders/sweep/<name>/`: copies of the chosen NEFs plus rewritten
 `.nksc` sidecars (`NKSC_PARAM/<name>.NEF.nksc`). The NP3 is base64-inserted into the
 `nikon::PictureControl` filter of the sidecar; a sidecar with a built-in profile is brought to the
-custom form (a `Custom` block is added, `PictureControl` = 1). ADL is set "as shot" (`adl_as_shot`).
+custom form (a `Custom` block is added, `PictureControl` = 1). ADL is set Off (`adl_off`, sidecar value 1; until
+2026-11-30 it was called `adl_as_shot`, the old name stays as an alias).
 The writing matched real NX sidecars byte for byte (88/89; the mismatch is the identity-curve
 probe). The probe table (`NEUTRAL`, `NEUTRAL-B`, singles, pairs, recipes) is generated in code,
 so packs are reproducible.
@@ -46,8 +47,9 @@ of every profile.
   `data/sweep.npz`. Of `full` only the NEUTRAL and R-* TIFFs remain (`data/sweep2.npz`).
 - Needs the frames locally in `_local/` (see `FRAMES`, `FRAMES_V1`, `SA_FRAMES`, `DETAIL_FRAMES`).
 - `adl` (2026-11-30): Active D-Lighting for the editor's ADL preview. `adl_set` writes the level the way NX
-  writes it by hand: `ActiveDLightingFilter` (`ADL_LEVELS`: 0 Off, 1 as shot, 2 Low, 3 Normal, 4 High, 7 Extra
-  high — read from the `-SET-<LEVEL>` copies of DSC_7100 after the user set them in NX) and the menu state in
+  writes it by hand: `ActiveDLightingFilter` (`ADL_LEVELS`: 0 as shot, 1 Off, 2 Low, 3 Normal, 4 High, 7 Extra
+  high — read from the `-SET-<LEVEL>` copies after the user set them in NX: the levels on DSC_7100, Off on DSC_6132
+  and DSC_4918) and the menu state in
   `nikon::ApplicationData`. `camera_adl` reads the in-camera ADL from the NEF MakerNote (tag 0x0022) without
   exiv2. Frames: `ADL_FRAMES` (11 shot with ADL Off, 5 Normal, 3 Low; clean sidecar sets only: the
   `renders/sa` sidecars carry Brightness +0.28). The first build probed values 0..8; the unneeded copies

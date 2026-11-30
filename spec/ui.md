@@ -35,7 +35,7 @@ On steps 2 and 3.1 there is a **profile strength** slider (see the "Profile stre
    - the JPEG is made from the same RAW with one preset, without manual edits and local masks;
    - the frame is not cropped or rotated, without strong vignetting and grain;
    - there is little overexposure in the frame: the white share in the target is below 30% (`CLIPPED_BAD`);
-   - Active D-Lighting is left "as shot" ([memory/adl-as-shot.md](memory/adl-as-shot.md));
+   - Active D-Lighting: the development is NX's ADL Off render ([memory/adl-as-shot.md](memory/adl-as-shot.md); corrected 2026-11-30);
    - the more different colors in the frame the better: greys, skin, greenery, sky, saturated warm colors;
    - more than 6 frames usually does not help the fit (`MAX_FRAMES`).
 3. Pair loading, **RAW first** (decision #7, 2026-11-20; replaces the earlier two-zone pairing rule):
