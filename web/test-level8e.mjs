@@ -929,17 +929,26 @@ export async function runLevel8e({ browser, port, report, skip }) {
     rp.on("request", (r) => reqs.push(new URL(r.url())));
     rp.on("pageerror", (e) => errs.push(e.message));
     await rp.goto(`http://127.0.0.1:${port}/web/index.html`);
-    const entry = await rp.evaluate(() => ({
-      cta: document.getElementById("to-recipes")?.getAttribute("href"),
-      page: document.getElementById("to-recipes-page")?.getAttribute("href"),
-      zip: document.getElementById("recipes-zip")?.getAttribute("href"),
-      slides: document.querySelectorAll("#looks-track .slide img").length,
-      compare: document.querySelectorAll("#looks-track .look-cmp[href^='recipes.html#']").length,
-      download: [...document.querySelectorAll("#looks-track .look-dl[download]")].filter((a) => /^recipes\/np3\/.+\.NP3$/.test(a.getAttribute("href"))).length,
-    }));
-    report(entry.cta === "#recipes" && entry.page === "recipes.html" && entry.zip === "recipes/fuji-recipes-nikon-zf.zip"
-           && entry.slides === 8 && entry.compare === 8 && entry.download === 8,
-      `8e landing: the Fuji recipes link, the recipe carousel (compare / download on each slide) and the archive (${JSON.stringify(entry)})`);
+    // the recipes block: one frame, a picker of the 8 recipes, "Compare" and "Download .NP3" follow the pick
+    const entry = await rp.evaluate(async () => {
+      const q = (s) => document.querySelector(s), dl = () => q("#look-dl").getAttribute("href");
+      const before = { cmp: q("#look-cmp").getAttribute("href"), dl: dl(), img: q("#look-img").getAttribute("src") };
+      q("#looks-pick [data-key='eterna']").click();
+      await new Promise((res) => setTimeout(res, 1500));          // the pixel curtain (about 0.45 s) and the image swap
+      return {
+        cta: q("#to-recipes")?.getAttribute("href"), zip: q("#recipes-zip")?.getAttribute("href"),
+        picks: document.querySelectorAll("#looks-pick [role=radio]").length,
+        checked: q("#looks-pick [aria-checked=true]")?.dataset.key, before,
+        after: { cmp: q("#look-cmp").getAttribute("href"), dl: dl(), img: q("#look-img").getAttribute("src"),
+                 curtains: document.querySelectorAll(".curtain").length },
+      };
+    });
+    report(entry.cta === "#recipes" && entry.zip === "recipes/fuji-recipes-nikon-zf.zip" && entry.picks === 8
+           && entry.before.cmp === "recipes.html#classic-chrome" && entry.before.dl === "recipes/np3/Classic%20Chrome.NP3"
+           && entry.before.img === "recipes/landing_classic_chrome.jpg" && entry.checked === "eterna"
+           && entry.after.cmp === "recipes.html#eterna" && entry.after.dl === "recipes/np3/Eterna.NP3"
+           && entry.after.img === "recipes/landing_eterna.jpg" && entry.after.curtains === 0,
+      `8e landing: the Fuji recipes link, the recipe picker (the frame, compare and download follow it) and the archive (${JSON.stringify(entry)})`);
     reqs.length = 0;
     await rp.goto(`http://127.0.0.1:${port}/web/recipes.html#eterna`);
     await rp.waitForFunction("window.__recipes && document.getElementById('de').textContent.startsWith('ΔE')",
