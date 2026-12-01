@@ -32,10 +32,11 @@
     }
   })();
 </script>
+<script src="lib/pixel-type.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title data-i18n="Picture Control Buddy: Nikon picture controls from your edits">Picture Control Buddy: Nikon picture controls from your edits</title>
 <style>
-/* The landing (spec/ui-pages.md "Landing"). No models, WASM or Workers; system fonts only.
+/* The landing (spec/ui-pages.md "Landing"). No models, WASM or Workers; two self-hosted pixel fonts (fonts/), nothing from other hosts.
    Layout idea: a friendly kitchen-table tool. Photos sit like prints on a light desk,
    one mustard accent for "do this", everything else neutral grey. Big words, few of them. */
 :root {
@@ -152,6 +153,8 @@ html.i18n-pending body { visibility: hidden; }
 .tag { position: absolute; top: 12px; padding: 5px 11px; border-radius: 999px; font: 600 13px var(--body); background: rgba(255,255,255,.92); color: #14171C; }
 .tag.l { left: 12px; } .tag.r { right: 12px; background: var(--accent); color: var(--accent-ink); }
 @media (max-width: 900px) { .hero { grid-template-columns: 1fr; gap: 48px; padding-top: 16px; } }
+
+
 
 /* ---------- section scaffolding ---------- */
 section.block { padding: 56px 0; border-top: 1px solid var(--line); }
@@ -290,14 +293,239 @@ section.block { padding: 56px 0; border-top: 1px solid var(--line); }
 @keyframes sweep { 0% { --pos: 50%; } 35% { --pos: 18%; } 70% { --pos: 78%; } 100% { --pos: 50%; } }
 @property --pos { syntax: "<percentage>"; inherits: true; initial-value: 50%; }
 .ba.intro { animation: sweep 2.4s .5s ease-in-out 1; }
+/* ================= pixel layer =================
+   Pixel-art accents on top of the regular landing: an isometric world behind the hero (lib/iso-art.js,
+   night version in the dark theme), strips of the same world between the sections, square corners,
+   4 px ink borders with notched corners and hard shadows, buttons that press in, pixel icons.
+   Borders are box-shadows (no clip-path), so overflow, focus rings and backgrounds keep working. */
+:root {
+  --pxb: var(--ink);
+  --pxs: rgba(23, 30, 45, .30);
+  --ring4: 0 -4px 0 0 var(--pxb), 0 4px 0 0 var(--pxb), -4px 0 0 0 var(--pxb), 4px 0 0 0 var(--pxb);
+  --ring3: 0 -3px 0 0 var(--pxb), 0 3px 0 0 var(--pxb), -3px 0 0 0 var(--pxb), 3px 0 0 0 var(--pxb);
+  --ring2: 0 -2px 0 0 var(--pxb), 0 2px 0 0 var(--pxb), -2px 0 0 0 var(--pxb), 2px 0 0 0 var(--pxb);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --pxs: rgba(0, 0, 0, .6); } }
+:root[data-theme="dark"] { --pxs: rgba(0, 0, 0, .6); }
+html, body { overflow-x: clip; }
+::selection { background: var(--accent); color: var(--accent-ink); }
+:focus-visible { outline: 3px dashed var(--accent-text); outline-offset: 5px; border-radius: 0; }
+
+#iso-bg { position: absolute; left: 0; top: 0; width: 100%; image-rendering: pixelated; z-index: 0; pointer-events: none; }
+.px-strip { display: block; width: 100vw; margin-left: calc(50% - 50vw); image-rendering: pixelated; pointer-events: none; }
+body > .wrap { position: relative; z-index: 1; }
+
+/* panels */
+.px-card, .lab, .steps li, .card-path div, .faq details, .lang-menu, .print, .shot:not(.phone-slot), .pair .frame {
+  border-radius: 0; box-shadow: var(--ring4), 8px 8px 0 0 var(--pxs); }
+.px-card { background: var(--paper); padding: 34px 36px 30px; }
+.nav { padding: 22px 0 18px; }
+.nav-bar { padding: 10px 18px; }
+.hero { padding-bottom: 72px; }
+.hero .print, .hero .ba { border-radius: 0; }
+.made { border-radius: 0; box-shadow: 8px 8px 0 0 var(--pxs); }
+
+/* buttons press in */
+.cta, .btn, .car-ctl > button, .icon-btn { border: 0; border-radius: 0; box-shadow: var(--ring3), 5px 5px 0 0 var(--pxs);
+  transition: transform .1s steps(2), box-shadow .1s steps(2); }
+.cta:hover, .btn:hover, .car-ctl > button:hover:not(:disabled), .icon-btn:hover, .icon-btn[aria-expanded="true"] {
+  transform: translate(-2px, -2px); box-shadow: var(--ring3), 7px 7px 0 0 var(--pxs); }
+.cta:active, .btn:active, .car-ctl > button:active:not(:disabled), .icon-btn:active { transform: translate(3px, 3px); box-shadow: var(--ring3), 2px 2px 0 0 var(--pxs); }
+.cta-ghost { background: var(--card); }
+.cta svg, .looks-acts .btn svg, .look-dl svg { width: 16px; height: 16px; }
+.car-ctl svg { width: 16px; height: 16px; }
+.icon-btn { width: 36px; height: 36px; margin: 0 3px; }
+.nav-links a.kofi { margin-left: 4px; }
+.nav-links a:not(.btn):not(.icon-btn):hover { text-decoration: underline 3px var(--accent); text-underline-offset: 7px; }
+.lang-menu { border: 0; top: calc(100% + 14px); }
+.lang-menu button { border-radius: 0; }
+.lang-menu button:hover, .lang-menu button:focus-visible { background: var(--soft); }
+.logo svg { width: 32px; height: 32px; }
+
+/* small square things */
+.trust span::before { width: 8px; height: 8px; border-radius: 0; }
+.dots button { width: 10px; height: 10px; border-radius: 0; }
+.dots button[aria-current="true"] { width: 28px; border-radius: 0; }
+.tag { border-radius: 0; box-shadow: var(--ring2); padding: 4px 10px; }
+.tag.r { box-shadow: 0 -2px 0 0 #14171C, 0 2px 0 0 #14171C, -2px 0 0 0 #14171C, 2px 0 0 0 #14171C; }
+.tag.l { box-shadow: 0 -2px 0 0 #14171C, 0 2px 0 0 #14171C, -2px 0 0 0 #14171C, 2px 0 0 0 #14171C; }
+.ba .knob { border-radius: 0; width: 42px; height: 42px;
+  box-shadow: 0 -3px 0 0 #14171C, 0 3px 0 0 #14171C, -3px 0 0 0 #14171C, 3px 0 0 0 #14171C, 4px 4px 0 0 rgba(0,0,0,.35); }
+.ba .knob svg { width: 16px; height: 16px; }
+.ba .handle::before { box-shadow: 2px 0 0 rgba(0,0,0,.35); }
+.looks-tip .chip { border-radius: 0; box-shadow: var(--ring2); margin: 2px; }
+
+/* fitting block */
+.steps { gap: 24px; }
+.steps li::before { border-radius: 0; background: var(--accent); color: var(--accent-ink); box-shadow: var(--ring3); margin: 3px 0 8px 3px; }
+.lab { padding: 30px; }
+.thumbs { gap: 12px; padding: 3px; }
+.thumbs button { border: 0; border-radius: 0; box-shadow: var(--ring3); }
+.thumbs button[aria-pressed="true"] { box-shadow: 0 -3px 0 0 var(--accent), 0 3px 0 0 var(--accent), -3px 0 0 0 var(--accent), 3px 0 0 0 var(--accent), 4px 4px 0 0 var(--pxs); transform: translate(-1px, -2px); }
+.pair .frame { border-radius: 0; }
+.pair .hl .frame { outline: 0; box-shadow: 0 -4px 0 0 var(--accent), 0 4px 0 0 var(--accent), -4px 0 0 0 var(--accent), 4px 0 0 0 var(--accent), 8px 8px 0 0 var(--pxs); }
+.pair .arrow { font-size: 0; width: 24px; height: 24px; background: var(--muted);
+  -webkit-mask: var(--px-arrow) center / 24px 24px no-repeat; mask: var(--px-arrow) center / 24px 24px no-repeat; }
+:root { --px-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath d='M0 3h5v2H0zM4 1h1v6H4zM5 2h1v4H5zM6 3h1v2H6z'/%3E%3C/svg%3E");
+  --px-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath d='M3 0h2v8H3zM0 3h8v2H0z'/%3E%3C/svg%3E");
+  --px-minus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath d='M0 3h8v2H0z'/%3E%3C/svg%3E"); }
+
+/* carousels */
+.track { padding: 8px 12px 26px 8px; gap: 28px; }
+.shot { border-radius: 0; }
+.shot.phone-slot { border-radius: 0; border-width: 10px;
+  clip-path: polygon(0 12px, 6px 12px, 6px 6px, 12px 6px, 12px 0, calc(100% - 12px) 0, calc(100% - 12px) 6px, calc(100% - 6px) 6px, calc(100% - 6px) 12px, 100% 12px,
+    100% calc(100% - 12px), calc(100% - 6px) calc(100% - 12px), calc(100% - 6px) calc(100% - 6px), calc(100% - 12px) calc(100% - 6px), calc(100% - 12px) 100%,
+    12px 100%, 12px calc(100% - 6px), 6px calc(100% - 6px), 6px calc(100% - 12px), 0 calc(100% - 12px)); }
+.shot.phone-slot img { border-radius: 0; }
+.car-ctl { gap: 18px; padding-left: 3px; }
+.car-ctl > button { width: 42px; height: 42px; }
+.dots { gap: 6px; }
+.look-dl { border-top: 3px solid var(--accent); }
+.tools div { border-top: 0; padding-top: 22px;
+  background: repeating-linear-gradient(90deg, var(--ink) 0 8px, transparent 8px 12px) top left / 100% 4px no-repeat; }
+
+/* camera steps: terminal-style labels, a blinking cursor on the first */
+.card-path .mono { background: var(--ink); color: var(--paper); border-radius: 0; padding: 5px 10px; }
+.card-path div:first-child .mono::after { content: ""; display: inline-block; width: .6em; height: 1.05em; margin-left: 3px; vertical-align: -3px;
+  background: var(--accent); animation: px-blink 1s steps(1) infinite; }
+@keyframes px-blink { 50% { opacity: 0; } }
+
+/* faq */
+.faq { gap: 22px; }
+.faq details { padding: 4px 24px; }
+.faq details[open] { box-shadow: var(--ring4), 8px 8px 0 0 var(--pxs), inset 8px 0 0 0 var(--accent); padding-left: 32px; }
+.faq summary::after { content: ""; flex: none; width: 16px; height: 16px; margin-top: 5px; background: var(--accent-text);
+  -webkit-mask: var(--px-plus) center / 16px 16px no-repeat; mask: var(--px-plus) center / 16px 16px no-repeat; }
+.faq details[open] summary::after { content: ""; -webkit-mask-image: var(--px-minus); mask-image: var(--px-minus); }
+
+/* footer card */
+.made .avatar { border-radius: 0; box-shadow: 0 -4px 0 0 var(--paper), 0 4px 0 0 var(--paper), -4px 0 0 0 var(--paper), 4px 0 0 0 var(--paper); }
+.made .who { border-radius: 0; }
+.made .kofi { box-shadow: 0 -3px 0 0 var(--paper), 0 3px 0 0 var(--paper), -3px 0 0 0 var(--paper), 3px 0 0 0 var(--paper), 5px 5px 0 0 rgba(0,0,0,.35); }
+
+/* sections: a strip of the world instead of the hairline */
+section.block { border-top: 0; padding-top: 0; }
+section.block > .px-strip { margin-bottom: 44px; }
+#copy { padding-top: 24px; }
+.faq-block > .px-strip { grid-column: 1 / -1; margin-bottom: 12px; }
+main > .px-strip { margin-top: 8px; margin-bottom: 8px; }
+
+
+/* ================= pixel type =================
+   Two self-hosted OFL pixel fonts (fonts/, licences next to them), served by this site like the rest of
+   the page, so nothing goes to another host. Both have full Latin and Cyrillic.
+   - Press Start 2P (8 px grid): headings, logo. Sizes are multiples of 8 px, so its pixels land on whole pixels.
+   - Departure Mono (11 px grid): navigation, buttons, card titles, labels. 11 / 16.5 / 22 px:
+     16.5 px is whole pixels on 2× screens.
+   Body text stays in the system font. */
+@font-face { font-family: "Press Start 2P"; src: url("fonts/PressStart2P.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Departure Mono"; src: url("fonts/DepartureMono.woff2") format("woff2"); font-display: swap; }
+:root { --display: "Press Start 2P", ui-monospace, monospace; --ui: "Departure Mono", ui-monospace, monospace; }
+h1, h2, h3 { font-family: var(--display); font-weight: 400; letter-spacing: 0; text-wrap: balance; overflow-wrap: break-word; }
+.hero h1 { font-size: var(--ps48, 48px); line-height: 1.33; }
+.block h2 { font-size: var(--ps32, 32px); line-height: 1.5; max-width: 24ch; }
+.block h2.wide { max-width: none; }
+.made h2 { font-size: var(--ps24, 24px); line-height: 1.5; }
+.logo { font: 400 var(--ps16, 16px) var(--display); letter-spacing: calc(var(--ps16, 16px) / -8); white-space: nowrap; }
+.nav-links a { white-space: nowrap; }
+.nav-links a:not(.icon-btn), .btn, .nav-links a.kofi, .cta b, .cta-link, .looks-acts .more, .lang-menu button,
+.steps b, .pair figcaption b, .slide figcaption b, .look figcaption b, .tools b, .card-path b, .faq summary, .made .who b,
+.look-acts a, .lab-bar p, .lab-note {
+  font-family: var(--ui); font-weight: 400; letter-spacing: 0; }
+.nav-links a:not(.icon-btn), .btn, .nav-links a.kofi, .cta-link, .looks-acts .more, .lang-menu button, .look-acts a { font-size: var(--dm16, 16.5px); font-family: var(--dm16f, var(--ui)); }
+/* the section links and the Ko-fi button in the bar stay in the system font: with the pixel logo the
+   French and German bar would not fit otherwise; the section links hide below 1300 px */
+.nav-links a.hide-sm, .nav-links a.kofi { font: 500 15px var(--body); }
+.nav-links a.kofi { font-weight: 600; }
+.nav-links { gap: 10px; } .nav-bar { gap: 14px !important; }
+@media (max-width: 1300px) { .nav-links .hide-sm { display: none; } }
+.cta b { font-size: var(--dm16, 16.5px); font-family: var(--dm16f, var(--ui)); }
+.steps b, .pair figcaption b, .slide figcaption b, .look figcaption b, .tools b, .card-path b, .faq summary { font-size: var(--dm22, 22px); line-height: 1.25; }
+.made .who b { font-size: var(--dm16, 16.5px); font-family: var(--dm16f, var(--ui)); }
+.lab-bar p, .lab-note { font-size: var(--dm16, 16.5px); font-family: var(--dm16f, var(--ui)); }
+.tag, .looks-tip .chip, .card-path .mono, .print .cap .mono, .trust, .steps li::before, .dots, .mono { font-family: var(--ui); }
+.tag { font-size: var(--dm11, 11px); font-family: var(--dm11f, var(--ui)); line-height: 1; padding: 6px 8px 5px; font-weight: 400; letter-spacing: 0; text-transform: uppercase; }
+.looks-tip .chip { font-size: var(--dm11, 11px); font-family: var(--dm11f, var(--ui)); padding: 4px 6px 3px; font-weight: 400; }
+.card-path .mono { font-size: var(--dm16, 16.5px); font-family: var(--dm16f, var(--ui)); line-height: 1; padding: 6px 10px 5px; }
+.card-path div:first-child .mono::after { height: 14px; width: 9px; vertical-align: -2px; }
+.print .cap .mono { font-size: var(--dm16, 16.5px); font-family: var(--dm16f, var(--ui)); }
+.steps li::before { font: 400 var(--ps16, 16px) var(--display); padding-top: 2px; }
+.trust { font-size: var(--dm16, 16.5px); font-family: var(--dm16f, var(--ui)); gap: 8px 22px; }
+.trust span::before { width: 8px; height: 8px; }
+@media (max-width: 900px) { .hero h1 { font-size: var(--ps40, 40px); } }
+@media (max-width: 760px) { .logo { font-size: 0; } }
+@media (max-width: 380px) { .nav-links a.kofi svg { display: none; } }
+@media (max-width: 440px) { .nav-links a.kofi { font-size: 13px; padding: 8px 10px; gap: 6px; } .nav-bar { padding: 8px 12px; } .icon-btn { margin: 0 1px; } }
+.hero h1 { overflow-wrap: break-word; }
+@media (max-width: 560px) {
+  .px-card { padding: 26px 22px 24px; }
+  .hero h1 { font-size: var(--ps32, 32px); line-height: 1.38; }
+  .hero h1:lang(fr), .hero h1:lang(de) { font-size: var(--ps24, 24px); line-height: 1.5; }
+  .block h2 { font-size: var(--ps24, 24px); } .made h2 { font-size: var(--ps16, 16px); line-height: 1.6; }
+  .steps b, .pair figcaption b, .slide figcaption b, .look figcaption b, .tools b, .card-path b, .faq summary { font-size: var(--dm16, 16.5px); font-family: var(--dm16f, var(--ui)); }
+}
+/* footer: font credits under the code licence; names and licence links need no translation */
+.legal-lic { text-align: right; line-height: 1.7; }
+.legal-lic a { color: inherit; text-underline-offset: 3px; }
+.legal-lic a:hover { color: var(--accent-text); }
+@media (max-width: 820px) { .legal-lic { text-align: left; } }
+/* Fuji recipes: one big frame + a picker (game-menu style) instead of the carousel */
+.looks { display: grid; grid-template-columns: minmax(0, 500px) minmax(0, 1fr); gap: 56px; align-items: start; margin-top: 36px; }
+.looks-stage { margin: 0; padding: 12px 12px 44px; }
+.looks-stage .frame { position: relative; aspect-ratio: 2 / 3; overflow: hidden; background: #1b1b1b; }
+.looks-stage img, .looks-stage .curtain { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.looks-stage .curtain { image-rendering: pixelated; }
+.looks-stage .cap { justify-content: space-between; white-space: nowrap; }
+.look-title { font: 400 var(--ps24, 24px)/1.5 var(--display); margin: 4px 0 0; }
+.looks-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; margin: 22px 0 30px; padding: 3px; }
+.looks-pick button { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 0; border-radius: 0; cursor: pointer; text-align: left;
+  font: 400 var(--dm16, 16.5px) var(--dm16f, var(--ui)); color: var(--ink); background: var(--card); box-shadow: var(--ring3), 4px 4px 0 0 var(--pxs);
+  transition: transform .1s steps(2), box-shadow .1s steps(2); }
+.looks-pick button::before { content: ""; flex: none; width: 12px; height: 12px; background: currentColor; opacity: 0;
+  -webkit-mask: var(--px-cursor) center / 12px 12px no-repeat; mask: var(--px-cursor) center / 12px 12px no-repeat; }
+.looks-pick button:hover { transform: translate(-2px, -2px); box-shadow: var(--ring3), 6px 6px 0 0 var(--pxs); }
+.looks-pick button:hover::before { opacity: .35; }
+.looks-pick button[aria-checked="true"] { background: var(--ink); color: var(--paper); }
+.looks-pick button[aria-checked="true"]::before { opacity: 1; background: var(--accent); }
+.looks-pick button:active { transform: translate(2px, 2px); box-shadow: var(--ring3), 1px 1px 0 0 var(--pxs); }
+:root { --px-cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 6' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v6H0zM1 1h1v4H1zM2 1h1v4H2zM3 2h1v2H3zM4 2h1v2H4z'/%3E%3C/svg%3E"); }
+.look-cmp { display: inline-block; margin-top: 10px; font: 400 var(--dm22, 22px)/1.3 var(--ui); color: var(--accent-text); text-decoration: none; }
+.look-cmp:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 1240px) { .looks-side .looks-dls { grid-template-columns: 1fr; } }
+.looks-dls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; padding: 3px; }
+.looks-dls .btn { justify-content: center; text-align: center; padding: 14px 8px; gap: 8px; background: var(--card); color: var(--ink); }
+.looks-dls #look-dl { background: var(--accent); color: var(--accent-ink); }
+.looks-dls .btn svg { flex: none; width: 16px; height: 16px; }
+.looks-side .looks-tip { margin-top: 22px; }
+@media (max-width: 820px) {
+  .looks { grid-template-columns: 1fr; gap: 22px; }
+  .looks-stage { max-width: 440px; width: 100%; justify-self: center; }
+}
+@media (max-width: 560px) {
+  /* the frame and the picker fit on one phone screen, so a switch is visible without scrolling */
+  .looks-stage { max-width: 300px; padding: 10px 10px 40px; }
+  .look-title { display: none; }
+  .looks-stage .cap .mono:first-child { display: none; }
+  .looks-stage .cap { justify-content: center; }
+  .looks-pick { margin-top: 4px; gap: 12px; }
+  .looks-dls { grid-template-columns: 1fr; }
+  .look-cmp { margin: 0 0 14px; }
+}
+@media (max-width: 420px) { .looks-pick button { padding: 9px 10px; gap: 6px; } }
+.looks-tip .tip-head { font: 400 var(--dm16, 16.5px) var(--dm16f, var(--ui)); color: var(--ink); margin-bottom: 4px; }
+
+/* whole-pixel offset of the centred column (lib/pixel-type.js) */
+.wrap { max-width: var(--wrap-max, 1160px); }
 </style>
 </head>
 <body>
 
+<canvas id="iso-bg" aria-hidden="true"></canvas>
 <div class="wrap">
-  <header class="nav">
+  <header class="nav"><div class="px-card nav-bar" style="display:flex;align-items:center;gap:24px;width:100%">
     <a class="logo" href="#top" aria-label="Picture Control Buddy, home" data-i18n-aria="Picture Control Buddy, home">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="var(--ink)"/><circle cx="16" cy="16" r="7.5" fill="none" stroke="var(--paper)" stroke-width="2.5"/><circle cx="16" cy="16" r="2.6" fill="var(--accent)"/><circle cx="24.5" cy="8.5" r="2.2" fill="var(--accent)"/></svg>
+      <svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="var(--ink)" d="M5 1h6v1H5zM3 2h9v1H3zM2 3h5v1H2zM9 3h2v1H9zM2 4h3v1H2zM11 4h1v1H11zM13 4h1v1H13zM1 5h3v1H1zM6 5h4v1H6zM12 5h3v1H12zM1 6h3v1H1zM5 6h2v1H5zM9 6h2v1H9zM12 6h3v1H12zM1 7h2v1H1zM5 7h1v1H5zM10 7h1v1H10zM13 7h2v1H13zM1 8h2v1H1zM5 8h1v1H5zM10 8h1v1H10zM13 8h2v1H13zM1 9h3v1H1zM5 9h2v1H5zM9 9h2v1H9zM12 9h3v1H12zM1 10h3v1H1zM6 10h4v1H6zM12 10h3v1H12zM2 11h3v1H2zM11 11h3v1H11zM2 12h5v1H2zM9 12h5v1H9zM3 13h10v1H3zM5 14h6v1H5z"/><path fill="var(--paper)" d="M7 3h2v1H7zM5 4h6v1H5zM4 5h2v1H4zM10 5h2v1H10zM4 6h1v1H4zM11 6h1v1H11zM3 7h2v1H3zM11 7h2v1H11zM3 8h2v1H3zM11 8h2v1H11zM4 9h1v1H4zM11 9h1v1H11zM4 10h2v1H4zM10 10h2v1H10zM5 11h6v1H5zM7 12h2v1H7z"/><path fill="var(--accent)" d="M12 2h1v1H12zM11 3h3v1H11zM12 4h1v1H12zM7 6h2v1H7zM6 7h4v1H6zM6 8h4v1H6zM7 9h2v1H7z"/></svg>
       Picture Control Buddy
     </a>
     <nav class="nav-links" aria-label="Main" data-i18n-aria="Main">
@@ -324,23 +552,23 @@ section.block { padding: 56px 0; border-top: 1px solid var(--line); }
         <span data-i18n="Buy me a Ko-fi">Buy me a Ko-fi</span>
       </a>
     </nav>
-  </header>
+  </div></header>
 
   <main id="top">
   <section class="hero">
-    <div>
+    <div><div class="px-card">
       <h1><span data-i18n="Your signature">Your signature</span> <span class="photo-word" id="photo-word" data-i18n="look">look</span><span data-i18n=", straight out of camera.">, straight out of camera.</span></h1>
       <p class="lede" data-i18n="Turn the edit you love into a Nikon picture control. Shoot, and your JPEGs already look finished.">Turn the edit you love into a Nikon picture control. Shoot, and your JPEGs already look finished.</p>
       <div class="ctas">
         <a class="cta cta-primary" id="to-fit" href="picture-control-jpg-fit.html">
           <b data-i18n="Make a Picture Control from my edits">Make a Picture Control from my edits</b>
           <span data-i18n="Give it a NEF and the JPEG you edited">Give it a NEF and the JPEG you edited</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          <svg viewBox="0 0 8 8" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="M0 3h5v2H0zM4 1h1v6H4zM5 2h1v4H5zM6 3h1v2H6z"/></svg>
         </a>
         <a class="cta cta-ghost" id="to-editor" href="picture-control-editor.html">
           <b data-i18n="Build a Picture Control by hand">Build a Picture Control by hand</b>
           <span data-i18n="Open a NEF, move sliders, save the file">Open a NEF, move sliders, save the file</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          <svg viewBox="0 0 8 8" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="M0 3h5v2H0zM4 1h1v6H4zM5 2h1v4H5zM6 3h1v2H6z"/></svg>
         </a>
       </div>
       <a class="cta-link" id="to-recipes" href="#recipes"><span data-i18n="…or just take the free Fuji recipes">…or just take the free Fuji recipes</span> <span aria-hidden="true">↓</span></a>
@@ -349,7 +577,7 @@ section.block { padding: 56px 0; border-top: 1px solid var(--line); }
         <span data-i18n="Works in your browser">Works in your browser</span>
         <span data-i18n="Your photos never leave your computer">Your photos never leave your computer</span>
       </div>
-    </div>
+    </div></div>
 
     <div style="position:relative; justify-self:center; width:100%; max-width:430px;">
       <div class="print hero-print">
@@ -357,7 +585,7 @@ section.block { padding: 56px 0; border-top: 1px solid var(--line); }
           <img src="landing/DSC_6522-neutral.jpg" alt="Red car, camera neutral" data-i18n-alt="Red car, camera neutral">
           <img class="after" src="landing/DSC_6522-np3.jpg" alt="Same frame with the picture control" data-i18n-alt="Same frame with the picture control">
           <span class="tag l" data-i18n="Neutral">Neutral</span><span class="tag r" data-i18n="Your look">Your look</span>
-          <div class="handle"><div class="knob"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6"/></svg></div></div>
+          <div class="handle"><div class="knob"><svg viewBox="0 0 8 8" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="M0 3h1v2H0zM1 2h1v4H1zM2 1h1v6H2zM7 3h1v2H7zM6 2h1v4H6zM5 1h1v6H5z"/></svg></div></div>
           <input type="range" min="0" max="100" value="50" id="hero-range" aria-label="Drag to compare neutral and your look" data-i18n-aria="Drag to compare neutral and your look">
         </div>
         <div class="cap" style="justify-content:flex-end"><span class="mono">DSC_6522.NEF</span></div>
@@ -397,7 +625,7 @@ section.block { padding: 56px 0; border-top: 1px solid var(--line); }
               <img id="t-np3" alt="NEF with the fitted NP3" data-i18n-alt="NEF with the fitted NP3">
               <img class="after" id="t-target" alt="Target: the edited JPEG" data-i18n-alt="Target: the edited JPEG">
               <span class="tag l">NEF + NP3</span><span class="tag r" data-i18n="Target">Target</span>
-              <div class="handle"><div class="knob"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6"/></svg></div></div>
+              <div class="handle"><div class="knob"><svg viewBox="0 0 8 8" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="M0 3h1v2H0zM1 2h1v4H1zM2 1h1v6H2zM7 3h1v2H7zM6 2h1v4H6zM5 1h1v6H5z"/></svg></div></div>
               <input type="range" min="0" max="100" value="50" id="pair-range" aria-label="Drag to compare the NEF with the new picture control and the target JPEG" data-i18n-aria="Drag to compare the NEF with the new picture control and the target JPEG">
             </div>
           </div>
@@ -408,6 +636,7 @@ section.block { padding: 56px 0; border-top: 1px solid var(--line); }
   </section>
 
   <section class="block" id="editor">
+    <canvas class="px-strip" data-view="0.16,0.55" aria-hidden="true"></canvas>
     <h2 data-i18n="Make your own picture control. Sliders, not science.">Make your own picture control. Sliders, not science.</h2>
     <p class="intro"><span data-i18n="Open any NEF">Open any NEF</span><a class="fn" href="#fn-he" id="fn-he-ref" aria-describedby="fn-he">*</a> <span data-i18n="from your Nikon and see it the way the camera will show it. Move a slider, the photo changes. Save the file when you like it.">from your Nikon and see it the way the camera will show it. Move a slider, the photo changes. Save the file when you like it.</span></p>
     <p class="footnote" id="fn-he" data-i18n="* High Efficiency NEFs (HE and HE★) don't open directly yet. Convert them to DNG first, without JPEG XL compression.">* High Efficiency NEFs (HE and HE★) don't open directly yet. Convert them to DNG first, without JPEG XL compression.</p>
@@ -444,8 +673,8 @@ section.block { padding: 56px 0; border-top: 1px solid var(--line); }
         </figure>
       </div>
       <div class="car-ctl">
-        <button type="button" id="car-prev" aria-label="Previous screenshot" data-i18n-aria="Previous screenshot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
-        <button type="button" id="car-next" aria-label="Next screenshot" data-i18n-aria="Next screenshot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <button type="button" id="car-prev" aria-label="Previous screenshot" data-i18n-aria="Previous screenshot"><svg viewBox="0 0 8 8" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="M3 3h5v2H3zM3 1h1v6H3zM2 2h1v4H2zM1 3h1v2H1z"/></svg></button>
+        <button type="button" id="car-next" aria-label="Next screenshot" data-i18n-aria="Next screenshot"><svg viewBox="0 0 8 8" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="M0 3h5v2H0zM4 1h1v6H4zM5 2h1v4H5zM6 3h1v2H6z"/></svg></button>
         <div class="dots" id="dots"></div>
       </div>
     </div>
@@ -459,60 +688,43 @@ section.block { padding: 56px 0; border-top: 1px solid var(--line); }
   </section>
 
   <section class="block" id="recipes">
+    <canvas class="px-strip" data-view="0.74,0.43" aria-hidden="true"></canvas>
     <h2 class="wide" data-i18n="Eight Fuji looks, ready for your Nikon.">Eight Fuji looks, ready for your Nikon.</h2>
     <p class="intro" data-i18n="Picture Controls I fitted to the Fujifilm X100V film simulations. Free: take all eight, or first compare each one with the real Fuji.">Picture Controls I fitted to the Fujifilm X100V film simulations. Free: take all eight, or first compare each one with the real Fuji.</p>
-    <div class="carousel" aria-roledescription="carousel" aria-label="Fuji recipes" data-i18n-aria="Fuji recipes">
-      <div class="track" id="looks-track" tabindex="0">
-        <figure class="slide look">
-          <div class="shot" style="--ar:2/3"><img src="recipes/landing_astia_soft.jpg" alt="Astia Soft on the Nikon Zf" data-i18n-alt="{recipe} on the Nikon Zf" data-i18n-vars='{"recipe":"Astia Soft"}' loading="lazy"><div class="look-acts"><a class="look-cmp" href="recipes.html#astia-soft"><span data-i18n="Compare with the real Fuji">Compare with the real Fuji</span> <span aria-hidden="true">→</span></a><a class="look-dl" href="recipes/np3/Astia%20Soft.NP3" download="Astia Soft.NP3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span data-i18n="Download .NP3">Download .NP3</span></a></div></div>
-          <figcaption><b>Astia Soft</b></figcaption>
-        </figure>
-        <figure class="slide look">
-          <div class="shot" style="--ar:2/3"><img src="recipes/landing_classic_chrome.jpg" alt="Classic Chrome on the Nikon Zf" data-i18n-alt="{recipe} on the Nikon Zf" data-i18n-vars='{"recipe":"Classic Chrome"}' loading="lazy"><div class="look-acts"><a class="look-cmp" href="recipes.html#classic-chrome"><span data-i18n="Compare with the real Fuji">Compare with the real Fuji</span> <span aria-hidden="true">→</span></a><a class="look-dl" href="recipes/np3/Classic%20Chrome.NP3" download="Classic Chrome.NP3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span data-i18n="Download .NP3">Download .NP3</span></a></div></div>
-          <figcaption><b>Classic Chrome</b></figcaption>
-        </figure>
-        <figure class="slide look">
-          <div class="shot" style="--ar:2/3"><img src="recipes/landing_classic_neg.jpg" alt="Classic Neg on the Nikon Zf" data-i18n-alt="{recipe} on the Nikon Zf" data-i18n-vars='{"recipe":"Classic Neg"}' loading="lazy"><div class="look-acts"><a class="look-cmp" href="recipes.html#classic-neg"><span data-i18n="Compare with the real Fuji">Compare with the real Fuji</span> <span aria-hidden="true">→</span></a><a class="look-dl" href="recipes/np3/Classic%20Neg.NP3" download="Classic Neg.NP3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span data-i18n="Download .NP3">Download .NP3</span></a></div></div>
-          <figcaption><b>Classic Neg</b></figcaption>
-        </figure>
-        <figure class="slide look">
-          <div class="shot" style="--ar:2/3"><img src="recipes/landing_eterna.jpg" alt="Eterna on the Nikon Zf" data-i18n-alt="{recipe} on the Nikon Zf" data-i18n-vars='{"recipe":"Eterna"}' loading="lazy"><div class="look-acts"><a class="look-cmp" href="recipes.html#eterna"><span data-i18n="Compare with the real Fuji">Compare with the real Fuji</span> <span aria-hidden="true">→</span></a><a class="look-dl" href="recipes/np3/Eterna.NP3" download="Eterna.NP3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span data-i18n="Download .NP3">Download .NP3</span></a></div></div>
-          <figcaption><b>Eterna</b></figcaption>
-        </figure>
-        <figure class="slide look">
-          <div class="shot" style="--ar:2/3"><img src="recipes/landing_pro_neg_hi.jpg" alt="Pro Neg Hi on the Nikon Zf" data-i18n-alt="{recipe} on the Nikon Zf" data-i18n-vars='{"recipe":"Pro Neg Hi"}' loading="lazy"><div class="look-acts"><a class="look-cmp" href="recipes.html#pro-neg-hi"><span data-i18n="Compare with the real Fuji">Compare with the real Fuji</span> <span aria-hidden="true">→</span></a><a class="look-dl" href="recipes/np3/Pro%20Neg%20Hi.NP3" download="Pro Neg Hi.NP3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span data-i18n="Download .NP3">Download .NP3</span></a></div></div>
-          <figcaption><b>Pro Neg Hi</b></figcaption>
-        </figure>
-        <figure class="slide look">
-          <div class="shot" style="--ar:2/3"><img src="recipes/landing_pro_neg_std.jpg" alt="Pro Neg Std on the Nikon Zf" data-i18n-alt="{recipe} on the Nikon Zf" data-i18n-vars='{"recipe":"Pro Neg Std"}' loading="lazy"><div class="look-acts"><a class="look-cmp" href="recipes.html#pro-neg-std"><span data-i18n="Compare with the real Fuji">Compare with the real Fuji</span> <span aria-hidden="true">→</span></a><a class="look-dl" href="recipes/np3/Pro%20Neg%20Std.NP3" download="Pro Neg Std.NP3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span data-i18n="Download .NP3">Download .NP3</span></a></div></div>
-          <figcaption><b>Pro Neg Std</b></figcaption>
-        </figure>
-        <figure class="slide look">
-          <div class="shot" style="--ar:2/3"><img src="recipes/landing_provia_standard.jpg" alt="Provia Standard on the Nikon Zf" data-i18n-alt="{recipe} on the Nikon Zf" data-i18n-vars='{"recipe":"Provia Standard"}' loading="lazy"><div class="look-acts"><a class="look-cmp" href="recipes.html#provia-standard"><span data-i18n="Compare with the real Fuji">Compare with the real Fuji</span> <span aria-hidden="true">→</span></a><a class="look-dl" href="recipes/np3/Provia%20Standard.NP3" download="Provia Standard.NP3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span data-i18n="Download .NP3">Download .NP3</span></a></div></div>
-          <figcaption><b>Provia Standard</b></figcaption>
-        </figure>
-        <figure class="slide look">
-          <div class="shot" style="--ar:2/3"><img src="recipes/landing_velvia_vivid.jpg" alt="Velvia Vivid on the Nikon Zf" data-i18n-alt="{recipe} on the Nikon Zf" data-i18n-vars='{"recipe":"Velvia Vivid"}' loading="lazy"><div class="look-acts"><a class="look-cmp" href="recipes.html#velvia-vivid"><span data-i18n="Compare with the real Fuji">Compare with the real Fuji</span> <span aria-hidden="true">→</span></a><a class="look-dl" href="recipes/np3/Velvia%20Vivid.NP3" download="Velvia Vivid.NP3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span data-i18n="Download .NP3">Download .NP3</span></a></div></div>
-          <figcaption><b>Velvia Vivid</b></figcaption>
-        </figure>
-      </div>
-      <div class="car-ctl">
-        <button type="button" id="looks-prev" aria-label="Previous recipe" data-i18n-aria="Previous recipe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
-        <button type="button" id="looks-next" aria-label="Next recipe" data-i18n-aria="Next recipe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-        <div class="dots" id="looks-dots"></div>
+    <div class="looks" id="looks">
+      <figure class="looks-stage print">
+        <div class="frame">
+          <img id="look-img" src="recipes/landing_classic_chrome.jpg" alt="Classic Chrome on the Nikon Zf" data-i18n-alt="{recipe} on the Nikon Zf" data-i18n-vars='{"recipe":"Classic Chrome"}' loading="lazy" width="640" height="960">
+        </div>
+        <figcaption class="cap"><span class="mono">DSC_6972.NEF</span><span class="mono" id="look-cap">Classic Chrome</span></figcaption>
+      </figure>
+      <div class="looks-side">
+        <h3 class="look-title" id="look-title" aria-live="polite">Classic Chrome</h3>
+        <a class="more look-cmp" id="look-cmp" href="recipes.html#classic-chrome"><span data-i18n="Compare with the real Fuji">Compare with the real Fuji</span> →</a>
+        <div class="looks-pick" id="looks-pick" role="radiogroup" aria-label="Fuji recipes" data-i18n-aria="Fuji recipes">
+          <button type="button" role="radio" aria-checked="false" tabindex="-1" data-key="astia_soft" data-slug="astia-soft" data-name="Astia Soft">Astia Soft</button>
+          <button type="button" role="radio" aria-checked="true" tabindex="0" data-key="classic_chrome" data-slug="classic-chrome" data-name="Classic Chrome">Classic Chrome</button>
+          <button type="button" role="radio" aria-checked="false" tabindex="-1" data-key="classic_neg" data-slug="classic-neg" data-name="Classic Neg">Classic Neg</button>
+          <button type="button" role="radio" aria-checked="false" tabindex="-1" data-key="eterna" data-slug="eterna" data-name="Eterna">Eterna</button>
+          <button type="button" role="radio" aria-checked="false" tabindex="-1" data-key="pro_neg_hi" data-slug="pro-neg-hi" data-name="Pro Neg Hi">Pro Neg Hi</button>
+          <button type="button" role="radio" aria-checked="false" tabindex="-1" data-key="pro_neg_std" data-slug="pro-neg-std" data-name="Pro Neg Std">Pro Neg Std</button>
+          <button type="button" role="radio" aria-checked="false" tabindex="-1" data-key="provia_standard" data-slug="provia-standard" data-name="Provia Standard">Provia Standard</button>
+          <button type="button" role="radio" aria-checked="false" tabindex="-1" data-key="velvia_vivid" data-slug="velvia-vivid" data-name="Velvia Vivid">Velvia Vivid</button>
+        </div>
+        <div class="looks-dls">
+          <a class="btn" id="look-dl" href="recipes/np3/Classic%20Chrome.NP3" download="Classic Chrome.NP3"><svg viewBox="0 0 8 8" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="M3 0h2v4H3zM1 3h6v1H1zM2 4h4v1H2zM3 5h2v1H3zM0 7h8v1H0z"/></svg><span data-i18n="Download .NP3">Download .NP3</span></a>
+          <a class="btn" id="recipes-zip" href="recipes/fuji-recipes-nikon-zf.zip" download>
+            <svg viewBox="0 0 8 8" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="M3 0h2v4H3zM1 3h6v1H1zM2 4h4v1H2zM3 5h2v1H3zM0 7h8v1H0z"/></svg>
+            <span data-i18n="Download all 8 (.zip)">Download all 8 (.zip)</span>
+          </a>
+        </div>
+        <p class="looks-tip"><span class="tip-head" data-i18n="Pro Tips:">Pro Tips:</span><span class="tip-row"><b class="chip">EV</b><span data-i18n="Exposure compensation +0.3 EV">Exposure compensation +0.3 EV</span></span><span class="tip-row"><b class="chip">ADL</b><span data-i18n="Active D-Lighting: Low to High">Active D-Lighting: Low to High</span></span></p>
       </div>
     </div>
-    <div class="looks-acts">
-      <a class="btn" id="recipes-zip" href="recipes/fuji-recipes-nikon-zf.zip" download>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
-        <span data-i18n="Download all 8 (.zip)">Download all 8 (.zip)</span>
-      </a>
-      <a class="more" id="to-recipes-page" href="recipes.html"><span data-i18n="Compare with the real Fuji">Compare with the real Fuji</span> →</a>
-    </div>
-    <p class="looks-tip"><span class="tip-row"><b class="chip">EV</b><span data-i18n="Exposure compensation +0.3 EV">Exposure compensation +0.3 EV</span></span><span class="tip-row"><b class="chip">ADL</b><span data-i18n="Active D-Lighting: Low to High">Active D-Lighting: Low to High</span></span></p>
   </section>
 
   <section class="block" id="camera">
+    <canvas class="px-strip" data-view="0.37,0.62" aria-hidden="true"></canvas>
     <h2 class="wide" data-i18n="From file to camera in three steps.">From file to camera in three steps.</h2>
     <div class="card-path">
       <div><span class="mono">MY LOOK.NP3</span><b data-i18n="Save the file">Save the file</b><span data-i18n="A tiny file, about a kilobyte.">A tiny file, about a kilobyte.</span></div>
@@ -522,6 +734,7 @@ section.block { padding: 56px 0; border-top: 1px solid var(--line); }
   </section>
 
   <section class="block faq-block" id="faq">
+    <canvas class="px-strip" data-view="0.66,0.74" aria-hidden="true"></canvas>
     <div class="faq-head">
       <h2 data-i18n="Good to know.">Good to know.</h2>
     </div>
@@ -539,6 +752,7 @@ section.block { padding: 56px 0; border-top: 1px solid var(--line); }
     </div>
   </section>
 
+  <canvas class="px-strip" data-view="0.755,0.8" aria-hidden="true"></canvas>
   <section class="made">
     <div>
       <div class="author">
@@ -563,12 +777,14 @@ section.block { padding: 56px 0; border-top: 1px solid var(--line); }
   <footer class="legal">
     <p data-i18n="Independent, unofficial project. Not affiliated with, endorsed by, or supported by Nikon Corporation. “Nikon”, “NP3” and “Picture Control” are trademarks of Nikon Corporation. Sample photos by the author.">Independent, unofficial project. Not affiliated with, endorsed by, or supported by Nikon Corporation. “Nikon”, “NP3” and “Picture Control” are trademarks of Nikon Corporation. Sample photos by the author.</p>
     <p data-i18n="Fujifilm, X100V and the film simulation names are trademarks of FUJIFILM Corporation; the Fuji recipes approximate the looks, they are not official film simulations.">Fujifilm, X100V and the film simulation names are trademarks of FUJIFILM Corporation; the Fuji recipes approximate the looks, they are not official film simulations.</p>
-    <p data-i18n="MIT licence">MIT licence</p>
+    <p class="legal-lic"><span data-i18n="MIT licence">MIT licence</span><br>
+      <span translate="no">Press Start 2P (<a href="fonts/OFL-PressStart2P.txt">SIL OFL 1.1</a>) · Departure Mono (<a href="fonts/OFL-DepartureMono.txt">SIL OFL 1.1</a>)</span></p>
   </footer>
 </div>
 
 <script type="module">
   import { t, register, applyI18n, setLang, currentLang } from "./lib/i18n.js";
+  import { swapImage, loadImage } from "./lib/pixel-curtain.js";
   import DICT_RU from "./lib/i18n-landing-ru.js";
   import DICT_DE from "./lib/i18n-landing-de.js";
   import DICT_FR from "./lib/i18n-landing-fr.js";
@@ -662,10 +878,44 @@ section.block { padding: 56px 0; border-top: 1px solid var(--line); }
   });
   const carousels = [
     carousel("track", "car-prev", "car-next", "dots", (n) => t("Screenshot {n}", { n })),
-    carousel("looks-track", "looks-prev", "looks-next", "looks-dots", (n) => t("Recipe {n}", { n })),
   ];
 
   /* language: everything static goes through data-i18n*, the rest is re-rendered here */
+  /* Fuji recipes: one big frame and a picker; a new look comes in through the pixel curtain (lib/pixel-curtain.js). */
+  (function looks() {
+    const pick = document.getElementById("looks-pick"), items = [...pick.querySelectorAll("[role=radio]")];
+    const img = document.getElementById("look-img");
+    const title = document.getElementById("look-title"), cap = document.getElementById("look-cap");
+    const dl = document.getElementById("look-dl"), cmp = document.getElementById("look-cmp");
+    const srcOf = (b) => `recipes/landing_${b.dataset.key}.jpg`;
+    // fetch all eight once the section comes near the screen
+    new IntersectionObserver((es, o) => { if (es.some((e) => e.isIntersecting)) { items.forEach((b) => loadImage(srcOf(b)).catch(() => {})); o.disconnect(); } },
+      { rootMargin: "400px" }).observe(pick);
+    function select(b, focus) {
+      if (b.getAttribute("aria-checked") === "true") return;
+      items.forEach((x) => { const on = x === b; x.setAttribute("aria-checked", on); x.tabIndex = on ? 0 : -1; });
+      if (focus) b.focus();
+      const name = b.dataset.name;
+      title.textContent = name; cap.textContent = name;
+      dl.href = `recipes/np3/${encodeURIComponent(name)}.NP3`; dl.download = `${name}.NP3`;
+      cmp.href = `recipes.html#${b.dataset.slug}`;
+      img.dataset.i18nVars = JSON.stringify({ recipe: name });
+      img.alt = t("{recipe} on the Nikon Zf", { recipe: name });
+      swapImage(img, srcOf(b));
+    }
+    items.forEach((b) => {
+      b.addEventListener("click", () => select(b));
+      b.addEventListener("pointerenter", () => loadImage(srcOf(b)).catch(() => {}));
+    });
+    pick.addEventListener("keydown", (e) => {
+      const i = items.indexOf(document.activeElement); if (i < 0) return;
+      const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (e.key === "Home" || e.key === "End") { e.preventDefault(); select(items[e.key === "Home" ? 0 : items.length - 1], true); return; }
+      if (!d) return;
+      e.preventDefault(); select(items[(i + d + items.length) % items.length], true);
+    });
+  })();
+
   const langBtn = document.getElementById("lang-btn"), langMenu = document.getElementById("lang-menu");
   const langItems = [...langMenu.querySelectorAll("[data-lang]")];
   function refreshLang() {
@@ -708,6 +958,61 @@ section.block { padding: 56px 0; border-top: 1px solid var(--line); }
   refreshLang();
   carousels.forEach((c) => c.sync());
   document.documentElement.classList.remove("i18n-pending");
+</script>
+<script src="lib/iso-art.js"></script>
+<script>
+(function () {
+  // Pixel world: the whole map behind the hero, windows of one bigger map between the sections.
+  // Small animations (waves, surf, windows, wind turbines) at ~10 fps, only for canvases on screen;
+  // none with reduced motion or in a hidden tab.
+  const hero = document.querySelector(".hero"), bg = document.getElementById("iso-bg");
+  const strips = [...document.querySelectorAll(".px-strip")];
+  const STRIP_ROWS = 40, MAP = { W: 1700, H: 950 }, FPS = 10;
+  const dark = matchMedia("(prefers-color-scheme: dark)"), still = matchMedia("(prefers-reduced-motion: reduce)");
+  const live = new Map(), onScreen = new Set();
+  const io = "IntersectionObserver" in window
+    ? new IntersectionObserver((es) => { for (const e of es) e.isIntersecting ? onScreen.add(e.target) : onScreen.delete(e.target); })
+    : null;
+  function hexOf(el) {
+    const c = getComputedStyle(el).backgroundColor.match(/\d+/g).slice(0, 3).map(Number);
+    return "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
+  }
+  function isNight() {
+    const t = document.documentElement.dataset.theme;
+    return t ? t === "dark" : dark.matches;
+  }
+  function draw() {
+    const S = innerWidth < 700 ? 2 : 3, night = isNight(), paper = hexOf(document.body), animate = !still.matches;
+    const hpx = Math.ceil(hero.getBoundingClientRect().bottom + scrollY);
+    const W = Math.ceil(innerWidth / S), H = Math.ceil(hpx / S);
+    live.clear();
+    bg.style.width = W * S + "px"; bg.style.height = H * S + "px";
+    const h = drawIso(bg, W, H, { oy: -H * 0.1, night, animate, fade: { color: paper, bottom: [0, 22] } });
+    if (h) live.set(bg, h);
+    for (const cv of strips) {
+      const [u, v] = cv.dataset.view.split(",").map(Number);
+      cv.style.height = STRIP_ROWS * S + "px"; cv.style.width = W * S + "px";
+      const c = drawIso(cv, W, STRIP_ROWS, { night, animate, virt: { W: MAP.W, H: MAP.H, x: u * MAP.W - W / 2, y: v * MAP.H - STRIP_ROWS / 2 },
+        fade: { color: paper, top: [0, 10], bottom: [0, 10] } });
+      if (c) live.set(cv, c);
+    }
+  }
+  let last = 0;
+  function loop(now) {
+    requestAnimationFrame(loop);
+    if (document.hidden || still.matches || now - last < 1000 / FPS) return;
+    const dt = last ? Math.min(0.5, (now - last) / 1000) : 0;
+    last = now;
+    for (const [cv, h] of live) if (!io || onScreen.has(cv)) h.step(now / 1000, dt);
+  }
+  if (io) [bg, ...strips].forEach((c) => io.observe(c));
+  let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(draw, 120); });
+  dark.addEventListener("change", draw);
+  still.addEventListener("change", draw);
+  draw();
+  document.fonts?.ready.then(draw);   // the pixel fonts change the height of the cards
+  requestAnimationFrame(loop);
+})();
 </script>
 </body>
 </html>

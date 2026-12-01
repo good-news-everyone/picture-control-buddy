@@ -202,20 +202,24 @@ for photographers, not engineers: plain words, few of them.
   Fuji recipes ↓" to `#recipes`, a neutral / profile before-after curtain);
   "From your edits" (three steps and a frame picker: the source NEF, then a curtain NEF + NP3 vs the
   target JPEG with the frame's dE2000 from the wizard report); "By hand" (a carousel of real editor
-  screenshots, desktop and phone, and the four tool groups); "Fuji recipes" (`#recipes`, decided
-  2026-11-30: "Eight Fuji looks, ready for your Nikon."; a horizontal carousel like the screenshot one — previous /
-  next, dots, ←/→ — with one portrait slide per recipe: the NX Studio render of one extra frame (`renders/sa/DSC_6972.NEF`,
-  colourful houses, Nikon only, no Fuji pair: the comparisons live on the recipes page) with that recipe
-  (`recipes/landing_<key>.jpg`, 640 × 960). Hovering a slide (or, on touch screens, a first tap; a tap elsewhere
-  closes it) dims it and splits it into two actions: the upper ~80 % "Compare with the real Fuji →" opens
-  `recipes.html#<recipe-key>`, the lower ~20 % "Download .NP3" downloads `recipes/np3/<Recipe Name>.NP3`; under the
-  buttons the same two rows (chips in the soft fill, muted text); "Download all 8 (.zip)" and "Compare with the real Fuji →" to `recipes.html`;
-  the slides are static markup, so a new recipe needs a slide here); "Into the camera" (save, copy to
+  screenshots, desktop and phone, and the four tool groups); "Fuji recipes" (`#recipes`, "Eight Fuji looks, ready
+  for your Nikon."; decided 2026-11-30, reworked 2026-12-01: one big portrait frame and a recipe picker instead of
+  the carousel). The frame is the NX Studio render of one extra frame (`renders/sa/DSC_6972.NEF`, colourful houses,
+  Nikon only, no Fuji pair: the comparisons live on the recipes page) with the picked recipe
+  (`recipes/landing_<key>.jpg`, 640 × 960), captioned `DSC_6972.NEF` and the recipe name. Next to it: the recipe
+  name, "Compare with the real Fuji →" (`#look-cmp` → `recipes.html#<recipe-key>`) above all the buttons, the picker
+  (`#looks-pick`, a radio group of the eight recipes in two columns, arrows / Home / End, Classic Chrome first),
+  two equal-width buttons "Download .NP3" (`#look-dl`, `recipes/np3/<Recipe Name>.NP3`, follows the pick) and
+  "Download all 8 (.zip)" (`#recipes-zip`), then "Pro Tips:" over the two tip rows (chips, muted text). A new pick
+  comes in through the pixel curtain (`lib/pixel-curtain.js`, about 0.45 s: a checkered ink / mustard edge, a 32 px
+  and a 16 px mosaic of the new look, then the new frame; instant with reduced motion); all eight frames preload
+  when the section nears the screen. On phones the frame shrinks to 300 px so it and the picker fit one screen.
+  The picker is static markup, so a new recipe needs a button here); "Into the camera" (save, copy to
   `NIKON/CUSTOMPC/`, load via Manage Picture Control); FAQ; the author block (a round photo of the author left of
   the heading, `landing/author.jpg` 288 px shown at 144 px / 88 px on phones; GitHub, Ko-fi); the
   trademark notice.
 - **Entry links:** `#to-fit` → `picture-control-jpg-fit.html`, `#to-editor` → `picture-control-editor.html`,
-  `#to-recipes` → `#recipes`, `#to-recipes-page` → `recipes.html`, `#recipes-zip` → the archive. The header has a
+  `#to-recipes` → `#recipes`, `#look-cmp` → `recipes.html#<recipe-key>`, `#recipes-zip` → the archive. The header has a
   "Fuji recipes" section link. The legal footer adds the Fujifilm trademark line.
 - **Camera name:** "Zf", without a space, on all pages (decided 2026-11-30).
 - **Rhythm** (decided 2026-11-30): no small accent label (kicker) above the section headings; sections 56 px apart
@@ -231,8 +235,35 @@ for photographers, not engineers: plain words, few of them.
   the current one checked); the choice is stored as `lang`. With no stored choice the browser's
   first known preference (`navigator.languages`) wins. The page is hidden until the language is
   applied (no English flash). Numbers follow the language (2.1 / 2,1).
-- **Weight:** no model download, no WASM, no workers, no third-party requests (system fonts only).
+- **Weight:** no model download, no WASM, no workers, no third-party requests; the two pixel fonts are
+  self-hosted (see "Pixel style").
 - The invisible legacy `?np3=` forward above runs first, before anything renders.
+
+### Pixel style (landing and Fuji recipes)
+
+Decided 2026-12-01 (mocks reviewed with the user; project docs "landing-pixel-art", "recipes-pixel-mock").
+
+- **The world:** an isometric pixel-art landscape, city → fields → sea, drawn in the browser by `lib/iso-art.js`
+  (procedural, no image assets, deterministic seed). The landing shows the whole map full-bleed behind the header
+  and the hero (3×, 2× under 700 px; the bottom dithers into the page colour); strips of one bigger virtual map
+  (1700 × 950, `data-view` u,v) replace the section hairlines (editor = city, recipes = coast, camera = suburbs,
+  FAQ = fields → sea, the pier before the author block; none right under the hero). The recipes page shows the
+  map around the lighthouse behind its header and intro. The dark theme gets the night version (lit windows,
+  street lamps, headlights, the lighthouse beam).
+- **Animation:** waves roll to the shore, the surf pulses, windows switch on and off, wind turbines turn; 10 fps,
+  only canvases on screen, paused in a hidden tab, none with `prefers-reduced-motion` (a still picture).
+- **Chrome:** square corners; panels and cards with a 4 px ink border with notched corners (box-shadows, no
+  clip-path) and a hard 8 px shadow; buttons with a 3 px border that lift on hover and press in on click; square
+  chips, tags, dots and bullets; 8 × 8 pixel icons; a 16 × 16 pixel logo; FAQ / "How they were made" with pixel
+  plus / minus and a mustard bar when open; terminal-style labels in "Into the camera" with a blinking cursor.
+- **Type:** two self-hosted SIL OFL 1.1 pixel fonts in `fonts/` with their licences next to them — Press Start 2P
+  (the full font re-encoded to WOFF2, not subset: it has a Reserved Font Name) for the headings and the logo,
+  Departure Mono (the author's WOFF2) for titles, buttons, labels and tags; body text in the system font; the
+  section links and the Ko-fi button in the header stay in the system font (the French / German bar would not fit).
+  `lib/pixel-type.js` snaps every pixel-font size to whole screen pixels for the current devicePixelRatio (zoom
+  and OS scaling included) and falls back to the system font for the small UI sizes when no whole-pixel size is
+  within 15 % (on a 1× screen the 16.5 px UI text is in the system font). It also keeps the centred column on a
+  whole pixel. The footer credits both fonts with links to the licences.
 
 ## Fuji recipes (`recipes.html`)
 
@@ -240,18 +271,19 @@ Decided 2026-11-30 (mockup reviewed with the user; project doc "landing-fuji-rec
 landing section: the eight Fuji X100V recipe profiles fitted for the Nikon Zf (`np3-fit/out/fuji_recipes`,
 maintained by `np3-fit-charts/kit`), each compared with the real Fuji render on the same scenes.
 
-- **Header and look:** the landing's palette (light and dark), system fonts, header (logo → landing, "← Home",
-  language globe, GitHub, Ko-fi / CloudTips for Russian). Title "Eight Fuji recipes for your Nikon." on one line on
-  a desktop; the lede; the shooting tip as two rows one under the other, each a small chip and a line of text: (EV) "Exposure
-  compensation +0.3 EV", (ADL) "Active D-Lighting: Low to High" (chips in the accent fill, text in bold); "Download all 8 (.zip)"; the note "The detailed comparison is made for a
-  computer."
+- **Header and look:** the landing's palette (light and dark) and pixel style (see "Landing" → "Pixel style"),
+  header (logo → landing, "← Home", language globe, GitHub, Ko-fi / CloudTips for Russian). The intro sits on a
+  pixel card over the map: title "Eight Fuji recipes for your Nikon."; the lede; "Pro Tips:" over the shooting tip
+  as two rows, each a small chip and a line of text: (EV) "Exposure compensation +0.3 EV", (ADL) "Active
+  D-Lighting: Low to High"; "Download all 8 (.zip)"; the note "The detailed comparison is made for a computer."
 - **Scenes:** markers (DSC_0060, shown first), interior (DSC_0063, cropped on the right before the TV), yellows
   (DSC_0075); a segmented switch, no heading. The record covers scene (DSC_0062) is not used: copyrighted
   cover art. Portraits may come later.
-- **Recipe carousel:** one card per recipe in alphabetical order (Nikon render of the scene, name, frame mean
-  dE2000 from the kit report): ≈ 3.4 cards visible, scroll-snap, round previous / next buttons, ←/→; 1.3 cards on
-  phones. The selected card has the accent outline; `#<recipe-key>` (e.g. `#classic-chrome`) selects a recipe and
-  follows the selection.
+- **Recipe cards:** one card per recipe in alphabetical order (Nikon render of the scene, name, frame mean
+  dE2000 from the kit report) in a 4 × 2 grid (2 columns below 980 px; decided 2026-12-01, replaces the carousel).
+  The selected card has the accent border and an ink caption with a ▶ cursor; `#<recipe-key>` (e.g.
+  `#classic-chrome`) selects a recipe and follows the selection. Hovering a card preloads its two frames; a new
+  recipe on the same scene comes in through the pixel curtain on both frames (a scene change swaps at once).
 - **Comparison block:** the recipe name, "Scene “…”. Left: the real Fuji. Right: a Nikon with <Recipe>.NP3.",
   Fujifilm X100V | Nikon Zf + NP3 side by side (stacked below 700 px). The Nikon frame is warped into the Fuji frame
   by the kit geometry, so one position is the same spot in both.
@@ -275,14 +307,14 @@ maintained by `np3-fit-charts/kit`), each compared with the real Fuji render on 
   off, why +0.3 EV and ADL Low–High — a Fuji JPEG is ~0.6 EV darker in the midtones than Nikon Neutral at the same
   exposure and the profiles repeat it, ADL lifts the shadows, slightly lighter and softer than the Fuji; other EXPEED 7
   bodies unchecked; install steps and the PICCON01.NP3 renaming fallback); the trademark footer (Fujifilm and Nikon).
-- **Spacing:** one 16 px step between the blocks and inside the comparison block.
+- **Spacing:** the pixel style's own (cards 20–22 px apart, 30–40 px between blocks).
 - **Copy:** Russian in the author's first person, "ты" to the reader; brand names in Latin (Fuji, Nikon), "Zf".
 - **Languages:** EN / RU / DE / FR, the landing's rules; dictionaries `lib/i18n-recipes-{ru,de,fr}.js` (one key set,
   level 1k family "recipes"); `initLang()` of `lib/i18n.js`.
 - **Assets:** `web/recipes/`, generated by `np3-fit-charts/kit/scripts/report/web.py` (run after `promote.py` and a
   fresh `report.py reports/current`; it refuses a report that does not match `fuji_recipes/SOURCE.txt`):
-  `<scene>_<key>_fu.jpg` / `_ni.jpg` (1100 px, JPEG q82), `_th.jpg` (480 px), `landing_<key>.jpg` (the landing
-  carousel, from `kit/nikon/landing`, see the kit's `landing_pack.py`), `<scene>_valid.png`,
+  `<scene>_<key>_fu.jpg` / `_ni.jpg` (1100 px, JPEG q82), `_th.jpg` (480 px), `landing_<key>.jpg` (the landing's
+  recipe frame, from `kit/nikon/landing`, see the kit's `landing_pack.py`), `<scene>_valid.png`,
   `np3/<Recipe Name>.NP3`, `fuji-recipes-nikon-zf.zip` (`NIKON/CUSTOMPC/*.NP3` + `README.txt` in English, fixed
   timestamps) and `recipes.json` (recipes with name, file, base64url NP3, version; scenes with size, preset region,
   frame dE2000 per recipe). About 9.2 MB, the comparison frames load on demand.
