@@ -119,12 +119,10 @@ export default {
   "Fujifilm, X100V and the film simulation names are trademarks of FUJIFILM Corporation; the Fuji recipes approximate the looks, they are not official film simulations.": "Fujifilm, X100V и названия плёночных симуляций — товарные знаки FUJIFILM Corporation; рецепты Fuji — приближение «в стиле», а не официальные симуляции.",
   "Picture Controls I fitted to the Fujifilm X100V film simulations. Free: take all eight, or first compare each one with the real Fuji.": "Picture Control, которые я подобрал под плёночные симуляции Fujifilm X100V. Бесплатно: забирай все восемь или сначала сравни каждый с настоящим Fuji.",
   "…or just take the free Fuji recipes": "…или просто забери бесплатные рецепты Fuji",
-  "Previous recipe": "Предыдущий рецепт",
-  "Next recipe": "Следующий рецепт",
-  "Recipe {n}": "Рецепт {n}",
   "{recipe} on the Nikon Zf": "{recipe} на Nikon Zf",
   "The author": "Автор",
   "Download .NP3": "Скачать .NP3",
+  "Pro Tips:": "Советы профи:",
   "Exposure compensation +0.3 EV": "Экспокоррекция +0,3 EV",
   "Active D-Lighting: Low to High": "Active D-Lighting: от Low до High",
 };
